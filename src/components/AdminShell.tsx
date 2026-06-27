@@ -34,7 +34,7 @@ export function AdminShell() {
         </div>
         <nav className="flex-1 px-3 py-4 space-y-1">
           {nav.map((n) => {
-            const active = path === n.to.replace("/_authenticated", "");
+            const active = path === n.to;
             return (
               <Link
                 key={n.to}
