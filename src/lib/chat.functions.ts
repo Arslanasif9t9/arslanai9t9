@@ -179,7 +179,10 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       .select("*")
       .limit(1)
       .single();
-    const system = profile ? buildSystemPrompt(profile) : "You are a helpful assistant.";
+    const isFirst = data.messages.filter((m) => m.role !== "user").length === 0;
+    const system = profile
+      ? buildSystemPrompt(profile, isFirst)
+      : "You are a helpful assistant.";
 
     const llmMessages: { role: string; content: string }[] = [
       { role: "system", content: system },
