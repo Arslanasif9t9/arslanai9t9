@@ -24,7 +24,7 @@ function AdminLogin() {
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
       if (data.user) {
-        navigate({ to: "/_authenticated/admin9t9/dashboard" as never });
+        navigate({ to: "/admin9t9/dashboard" as never });
       }
     });
     checkFn({})
@@ -47,7 +47,7 @@ function AdminLogin() {
         setTimeout(() => setShake(false), 500);
         return;
       }
-      navigate({ to: "/_authenticated/admin9t9/dashboard" as never });
+      navigate({ to: "/admin9t9/dashboard" as never });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed");
     } finally {
