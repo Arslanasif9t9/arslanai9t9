@@ -4,12 +4,12 @@ import { Logo } from "@/components/Logo";
 import { LayoutDashboard, MessageSquare, User, Key, Users, Send, LogOut } from "lucide-react";
 
 const nav = [
-  { to: "/_authenticated/admin9t9/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/_authenticated/admin9t9/chats", label: "Chats", icon: MessageSquare },
-  { to: "/_authenticated/admin9t9/profile", label: "My Profile", icon: User },
-  { to: "/_authenticated/admin9t9/api-keys", label: "API Keys", icon: Key },
-  { to: "/_authenticated/admin9t9/users", label: "Users", icon: Users },
-  { to: "/_authenticated/admin9t9/messages", label: "Messages", icon: Send },
+  { to: "/admin9t9/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/admin9t9/chats", label: "Chats", icon: MessageSquare },
+  { to: "/admin9t9/profile", label: "My Profile", icon: User },
+  { to: "/admin9t9/api-keys", label: "API Keys", icon: Key },
+  { to: "/admin9t9/users", label: "Users", icon: Users },
+  { to: "/admin9t9/messages", label: "Messages", icon: Send },
 ];
 
 export function AdminShell() {
