@@ -25,10 +25,79 @@ function UsersPage() {
     }
   }
 
+  function StatusBadge({ blocked }: { blocked: boolean }) {
+    return blocked ? (
+      <span className="text-[10px] px-2 py-0.5 rounded-full bg-destructive/20 text-destructive font-semibold">
+        Blocked
+      </span>
+    ) : (
+      <span className="text-[10px] px-2 py-0.5 rounded-full bg-success/20 text-success font-semibold">
+        Active
+      </span>
+    );
+  }
+
   return (
     <div className="p-4 md:p-8 max-w-5xl mx-auto space-y-4">
       <h1 className="text-2xl font-bold">Users</h1>
-      <div className="glass rounded-2xl overflow-hidden">
+
+      {/* Mobile cards */}
+      <div className="md:hidden space-y-3">
+        {data?.sessions.map((s: any) => (
+          <div
+            key={s.id}
+            className="rounded-xl p-4 space-y-3"
+            style={{ background: "#12121A" }}
+          >
+            <div className="flex items-center justify-between">
+              <div className="font-bold text-sm truncate">{s.guest_id}</div>
+              <StatusBadge blocked={s.is_blocked} />
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-[11px] text-muted-foreground">
+              <div>
+                <div className="text-foreground font-semibold">{s.total_messages}</div>
+                <div>Messages</div>
+              </div>
+              <div>
+                <div className="text-foreground font-semibold">
+                  {new Date(s.first_seen).toLocaleDateString()}
+                </div>
+                <div>First seen</div>
+              </div>
+              <div>
+                <div className="text-foreground font-semibold">
+                  {new Date(s.last_active).toLocaleDateString()}
+                </div>
+                <div>Last active</div>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <a
+                href="/admin9t9/chats"
+                className="text-xs text-center py-2 rounded-lg border border-primary/50 text-primary hover:bg-primary/10"
+              >
+                View Chat
+              </a>
+              <button
+                onClick={() => toggle(s)}
+                className={`text-xs py-2 rounded-lg border ${
+                  s.is_blocked
+                    ? "border-success/50 text-success hover:bg-success/10"
+                    : "border-destructive/50 text-destructive hover:bg-destructive/10"
+                }`}
+              >
+                {s.is_blocked ? "Unblock" : "Block"}
+              </button>
+            </div>
+          </div>
+        ))}
+        {(data?.sessions ?? []).length === 0 && (
+          <p className="text-sm text-muted-foreground text-center py-12">No users yet.</p>
+        )}
+      </div>
+
+      {/* Desktop table */}
+      <div className="hidden md:block glass rounded-2xl overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="text-xs text-muted-foreground border-b border-border">
             <tr>
@@ -47,17 +116,17 @@ function UsersPage() {
                 <td className="p-3 text-xs">{s.total_messages}</td>
                 <td className="p-3 text-xs">{new Date(s.first_seen).toLocaleString()}</td>
                 <td className="p-3 text-xs">{new Date(s.last_active).toLocaleString()}</td>
-                <td className="p-3 text-xs">
-                  {s.is_blocked ? (
-                    <span className="text-destructive">● Blocked</span>
-                  ) : (
-                    <span className="text-success">● Active</span>
-                  )}
+                <td className="p-3">
+                  <StatusBadge blocked={s.is_blocked} />
                 </td>
                 <td className="p-3 text-right">
                   <button
                     onClick={() => toggle(s)}
-                    className="text-xs px-3 py-1 rounded-lg border border-border hover:bg-muted"
+                    className={`text-xs px-3 py-1 rounded-lg border ${
+                      s.is_blocked
+                        ? "border-success/50 text-success hover:bg-success/10"
+                        : "border-destructive/50 text-destructive hover:bg-destructive/10"
+                    }`}
                   >
                     {s.is_blocked ? "Unblock" : "Block"}
                   </button>

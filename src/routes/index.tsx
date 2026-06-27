@@ -23,40 +23,35 @@ export const Route = createFileRoute("/")({
 
 type Msg = {
   id?: string;
-  role: "user" | "assistant" | "admin";
+  role: "user" | "assistant" | "admin" | "system";
   content: string;
   created_at?: string;
 };
 
-const STORAGE_KEY = "a9-chat-v1";
 const GUEST_KEY = "a9-guest-id";
+const NAME_KEY = "a9-user-name";
+const NAME_ASKED_KEY = "a9-name-asked";
+const MAX_LOCAL = 100;
 const SIX_HOURS = 6 * 60 * 60 * 1000;
 
-function getGuestId() {
-  if (typeof window === "undefined") return "Guest_0000";
-  let id = localStorage.getItem(GUEST_KEY);
-  if (!id) {
-    id = `Guest_${Math.floor(1000 + Math.random() * 9000)}`;
-    localStorage.setItem(GUEST_KEY, id);
-  }
-  return id;
+function storageKey(guestId: string) {
+  return `chat_history_${guestId}`;
 }
 
-function loadLocal(): { messages: Msg[]; lastAt: number } {
-  if (typeof window === "undefined") return { messages: [], lastAt: 0 };
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { messages: [], lastAt: 0 };
-    const parsed = JSON.parse(raw) as { messages: Msg[]; lastAt: number };
-    return parsed;
-  } catch {
-    return { messages: [], lastAt: 0 };
-  }
+function sanitizeName(raw: string) {
+  const cleaned = raw.replace(/[^a-zA-Z0-9_\- ]/g, "").trim().slice(0, 24);
+  return cleaned;
+}
+
+function randomDigits() {
+  return Math.floor(1000 + Math.random() * 9000);
 }
 
 function ChatPage() {
   const [showSplash, setShowSplash] = useState(true);
-  const [guestId] = useState(getGuestId);
+  const [needName, setNeedName] = useState(false);
+  const [guestId, setGuestId] = useState<string | null>(null);
+  const [userName, setUserName] = useState<string | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -65,30 +60,28 @@ function ChatPage() {
   const [profilePic, setProfilePic] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  const didInitialScroll = useRef(false);
 
   const sendFn = useServerFn(sendChatMessage);
   const loadFn = useServerFn(loadSessionMessages);
 
-  // Load initial
+  // Bootstrap identity in parallel with splash
   useEffect(() => {
-    const local = loadLocal();
-    let initial = local.messages.slice(-20);
-    if (local.lastAt && Date.now() - local.lastAt > SIX_HOURS && initial.length > 0) {
-      initial = [
-        ...initial,
-        { role: "assistant", content: "— New conversation started —" } as Msg,
-      ];
-      // Actually, reset to empty
-      initial = [];
+    if (typeof window === "undefined") return;
+    const existing = localStorage.getItem(GUEST_KEY);
+    const name = localStorage.getItem(NAME_KEY);
+    const asked = localStorage.getItem(NAME_ASKED_KEY);
+    if (existing) {
+      setGuestId(existing);
+      if (name) setUserName(name);
+    } else if (!asked) {
+      setNeedName(true);
+    } else {
+      const id = `Guest_${randomDigits()}`;
+      localStorage.setItem(GUEST_KEY, id);
+      setGuestId(id);
     }
-    setMessages(initial);
-
-    loadFn({ data: { guestId } })
-      .then((r) => {
-        setSessionId(r.sessionId);
-        setBlocked(r.isBlocked);
-      })
-      .catch(() => {});
 
     supabase
       .from("admin_profile")
@@ -98,9 +91,45 @@ function ChatPage() {
       .then(({ data }) => {
         if (data?.profile_picture_url) setProfilePic(data.profile_picture_url);
       });
+  }, []);
+
+  // Load history from localStorage + reset if 6h gap
+  useEffect(() => {
+    if (!guestId) return;
+    try {
+      const raw = localStorage.getItem(storageKey(guestId));
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as { messages: Msg[]; lastAt: number };
+      if (Date.now() - parsed.lastAt > SIX_HOURS && parsed.messages.length > 0) {
+        // Reset and show divider
+        const fresh: Msg[] = [
+          { role: "system", content: "— New conversation started —" },
+        ];
+        setMessages(fresh);
+        localStorage.setItem(
+          storageKey(guestId),
+          JSON.stringify({ messages: fresh, lastAt: Date.now() }),
+        );
+      } else {
+        setMessages(parsed.messages.slice(-MAX_LOCAL));
+      }
+    } catch {
+      // ignore
+    }
+  }, [guestId]);
+
+  // Load session id + blocked status from server (parallel; no UI block)
+  useEffect(() => {
+    if (!guestId) return;
+    loadFn({ data: { guestId } })
+      .then((r) => {
+        setSessionId(r.sessionId);
+        setBlocked(r.isBlocked);
+      })
+      .catch(() => {});
   }, [guestId, loadFn]);
 
-  // Realtime admin replies
+  // Realtime admin replies + blocked updates
   useEffect(() => {
     if (!sessionId) return;
     const channel = supabase
@@ -146,28 +175,39 @@ function ChatPage() {
 
   // Persist
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || !guestId) return;
     localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({ messages: messages.slice(-20), lastAt: Date.now() }),
+      storageKey(guestId),
+      JSON.stringify({ messages: messages.slice(-MAX_LOCAL), lastAt: Date.now() }),
     );
-  }, [messages]);
+  }, [messages, guestId]);
 
-  // Scroll
+  // Auto-scroll: instant on first load, smooth thereafter
   useEffect(() => {
-    scrollerRef.current?.scrollTo({ top: scrollerRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages, sending]);
+    if (showSplash || needName) return;
+    if (!didInitialScroll.current) {
+      didInitialScroll.current = true;
+      requestAnimationFrame(() => {
+        endRef.current?.scrollIntoView({ behavior: "instant" as ScrollBehavior });
+      });
+    } else {
+      endRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages, sending, showSplash, needName]);
 
   async function handleSend() {
     const text = input.trim();
-    if (!text || sending || blocked) return;
+    if (!text || sending || blocked || !guestId) return;
     setInput("");
-    const next = [...messages, { role: "user" as const, content: text }];
+    const next: Msg[] = [...messages, { role: "user", content: text }];
     setMessages(next);
     setSending(true);
     try {
-      const lastN = next.slice(-20).map((m) => ({ role: m.role, content: m.content }));
-      const r = await sendFn({ data: { guestId, messages: lastN } });
+      const payloadMsgs = next
+        .filter((m) => m.role !== "system")
+        .slice(-20)
+        .map((m) => ({ role: m.role as "user" | "assistant" | "admin", content: m.content }));
+      const r = await sendFn({ data: { guestId, messages: payloadMsgs } });
       if ("error" in r) {
         if (r.error === "blocked") {
           setBlocked(true);
@@ -184,90 +224,193 @@ function ChatPage() {
     }
   }
 
-  if (showSplash) return <Splash onDone={() => setShowSplash(false)} />;
+  function commitName(name: string | null) {
+    const digits = randomDigits();
+    let id: string;
+    if (name) {
+      const safe = name.replace(/\s+/g, "");
+      id = `${safe}_${digits}`;
+      localStorage.setItem(NAME_KEY, name);
+      setUserName(name);
+    } else {
+      id = `Guest_${digits}`;
+    }
+    localStorage.setItem(GUEST_KEY, id);
+    localStorage.setItem(NAME_ASKED_KEY, "1");
+    setGuestId(id);
+    setNeedName(false);
+  }
 
   return (
-    <div className="relative flex flex-col h-[100dvh] bg-background">
-      {/* decorative orbs */}
-      <div className="pointer-events-none absolute -top-32 -left-32 h-96 w-96 rounded-full bg-primary/20 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-32 -right-32 h-96 w-96 rounded-full bg-accent/20 blur-3xl" />
+    <>
+      {showSplash && <Splash onDone={() => setShowSplash(false)} />}
+      {!showSplash && needName && <NamePopup onDone={commitName} />}
 
-      {/* Header */}
-      <header className="sticky top-0 z-20 glass border-b border-border/50 px-4 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <Logo size={32} />
-          <div>
-            <div className="text-sm font-bold text-grad leading-none">arslan9t9</div>
-            <div className="text-[10px] text-muted-foreground mt-0.5">AI Assistant</div>
-          </div>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <span className={`h-2 w-2 rounded-full ${online ? "bg-success" : "bg-muted-foreground"}`} />
-          <span className="text-xs text-muted-foreground">{online ? "Online" : "Offline"}</span>
-        </div>
-      </header>
+      <div
+        className="relative flex flex-col bg-background"
+        style={{ height: "100dvh" }}
+      >
+        {/* decorative orbs */}
+        <div className="pointer-events-none absolute -top-32 -left-32 h-96 w-96 rounded-full bg-primary/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-32 -right-32 h-96 w-96 rounded-full bg-accent/20 blur-3xl" />
 
-      {!online && (
-        <div className="bg-destructive/20 text-destructive-foreground text-xs text-center py-1.5">
-          You are offline — messages will send when reconnected.
-        </div>
-      )}
-
-      {/* Messages */}
-      <div ref={scrollerRef} className="flex-1 overflow-y-auto px-4 py-6 mx-auto w-full max-w-3xl">
-        {messages.length === 0 && (
-          <div className="text-center mt-16">
-            <div className="mx-auto anim-pulse-glow rounded-3xl w-fit">
-              <Logo size={72} className="rounded-3xl" />
+        {/* Header — fixed */}
+        <header className="shrink-0 z-20 glass border-b border-border/50 px-4 py-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Logo size={32} className="shrink-0" />
+            <div className="min-w-0">
+              <div className="text-sm font-bold text-grad leading-none truncate">
+                {userName ? `Hi, ${userName} 👋` : "arslan9t9"}
+              </div>
+              <div className="text-[10px] text-muted-foreground mt-0.5">AI Assistant</div>
             </div>
-            <h1 className="mt-6 text-2xl font-bold text-grad">Hi, I'm Arslan's AI Assistant</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Ask me anything about Arslan, or just chat.
-            </p>
-            <div className="mt-4 text-[10px] text-muted-foreground/60">You · {guestId}</div>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className={`h-2 w-2 rounded-full ${online ? "bg-success" : "bg-muted-foreground"}`} />
+            <span className="text-xs text-muted-foreground">{online ? "Online" : "Offline"}</span>
+          </div>
+        </header>
+
+        {!online && (
+          <div className="shrink-0 bg-destructive/20 text-destructive-foreground text-xs text-center py-1.5">
+            You are offline — messages will send when reconnected.
           </div>
         )}
-        <div className="space-y-3">
-          {messages.map((m, i) => (
-            <MessageRow key={i} message={m} profilePic={profilePic} />
-          ))}
-          {sending && <TypingIndicator profilePic={profilePic} />}
-        </div>
-      </div>
 
-      {/* Input */}
-      <div className="sticky bottom-0 z-20 px-4 py-3 bg-background/80 backdrop-blur-xl border-t border-border/50 pb-[env(safe-area-inset-bottom)]">
-        <div className="mx-auto max-w-3xl flex items-end gap-2">
-          <textarea
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                handleSend();
-              }
-            }}
-            placeholder={blocked ? "Access restricted. Contact support." : "Ask anything..."}
-            disabled={blocked}
-            rows={1}
-            className="flex-1 resize-none rounded-3xl glass px-4 py-3 text-sm outline-none focus:ring-2 ring-primary disabled:opacity-50 max-h-32"
-          />
-          <button
-            onClick={handleSend}
-            disabled={sending || !input.trim() || blocked}
-            className="h-11 w-11 shrink-0 rounded-full grad-primary flex items-center justify-center text-white disabled:opacity-40 active:scale-95 transition glow"
-            aria-label="Send"
-          >
-            <Send className="h-4 w-4" />
-          </button>
-        </div>
+        {/* Messages — scrollable */}
+        <main
+          ref={scrollerRef}
+          className="flex-1 min-h-0 overflow-y-auto px-4 py-4"
+        >
+          <div className="mx-auto w-full max-w-3xl">
+            {messages.length === 0 && (
+              <div className="text-center mt-16">
+                <div className="mx-auto anim-pulse-glow rounded-3xl w-fit">
+                  <Logo size={72} className="rounded-3xl" />
+                </div>
+                <h1 className="mt-6 text-2xl font-bold text-grad">
+                  Hi{userName ? `, ${userName}` : ""}! I'm Arslan's AI Assistant
+                </h1>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Ask me anything about Arslan, or just chat.
+                </p>
+              </div>
+            )}
+            <div className="space-y-3">
+              {messages.map((m, i) => (
+                <MessageRow key={i} message={m} profilePic={profilePic} />
+              ))}
+              {sending && <TypingIndicator profilePic={profilePic} />}
+              <div ref={endRef} />
+            </div>
+          </div>
+        </main>
+
+        {/* Input — fixed bottom */}
+        <footer
+          className="shrink-0 z-20 bg-background/85 backdrop-blur-xl border-t border-border/50 px-4 py-3"
+          style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 0.75rem)" }}
+        >
+          <div className="mx-auto max-w-3xl flex items-end gap-2">
+            <textarea
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSend();
+                }
+              }}
+              placeholder={blocked ? "Access restricted. Contact support." : "Ask anything..."}
+              disabled={blocked}
+              rows={1}
+              className="flex-1 resize-none rounded-3xl glass px-4 py-3 text-sm outline-none focus:ring-2 ring-primary disabled:opacity-50 max-h-32"
+            />
+            <button
+              onClick={handleSend}
+              disabled={sending || !input.trim() || blocked}
+              className="h-11 w-11 shrink-0 rounded-full grad-primary flex items-center justify-center text-white disabled:opacity-40 active:scale-95 transition glow"
+              aria-label="Send"
+            >
+              <Send className="h-4 w-4" />
+            </button>
+          </div>
+        </footer>
+        <InstallPrompt />
       </div>
-      <InstallPrompt />
+    </>
+  );
+}
+
+function NamePopup({ onDone }: { onDone: (name: string | null) => void }) {
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  function submit() {
+    const v = sanitizeName(name);
+    if (v.length < 2) {
+      setError("Please enter at least 2 characters.");
+      return;
+    }
+    onDone(v);
+  }
+
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md">
+      <div
+        className="w-full max-w-sm rounded-2xl p-6 space-y-4 anim-msg-in"
+        style={{
+          background: "rgba(18,18,26,0.95)",
+          border: "1px solid rgba(108,61,232,0.3)",
+        }}
+      >
+        <div className="flex flex-col items-center gap-3">
+          <Logo size={40} />
+          <h2 className="text-2xl font-bold">What's your name?</h2>
+          <p className="text-sm text-muted-foreground text-center">
+            Let Arslan's assistant know who it's talking to
+          </p>
+        </div>
+        <input
+          autoFocus
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value);
+            if (error) setError(null);
+          }}
+          onKeyDown={(e) => e.key === "Enter" && submit()}
+          placeholder="Enter your name..."
+          maxLength={24}
+          className="w-full rounded-xl glass px-4 py-3 text-sm outline-none focus:ring-2 ring-primary"
+        />
+        {error && <p className="text-xs text-destructive">{error}</p>}
+        <button
+          onClick={submit}
+          className="w-full rounded-xl grad-primary text-white font-semibold py-3 text-sm active:scale-[0.98] transition"
+        >
+          Start Chatting →
+        </button>
+        <button
+          onClick={() => onDone(null)}
+          className="block mx-auto text-xs text-muted-foreground hover:text-foreground transition"
+        >
+          Skip for now
+        </button>
+      </div>
     </div>
   );
 }
 
 function MessageRow({ message, profilePic }: { message: Msg; profilePic: string | null }) {
+  if (message.role === "system") {
+    return (
+      <div className="flex justify-center my-3">
+        <span className="text-[10px] text-muted-foreground bg-muted/40 px-3 py-1 rounded-full">
+          {message.content}
+        </span>
+      </div>
+    );
+  }
   if (message.role === "user") {
     return (
       <div className="flex justify-end anim-msg-in">
@@ -287,14 +430,19 @@ function MessageRow({ message, profilePic }: { message: Msg; profilePic: string 
           <Logo size={32} />
         )}
       </div>
-      <div className="max-w-[80%]">
+      <div className="max-w-[80%] min-w-0">
         {isAdmin && (
-          <div className="text-[10px] mb-1 font-semibold text-admin">arslan9t9 Admin</div>
+          <div className="text-[10px] mb-1 font-semibold text-admin">arslan9t9</div>
         )}
         <div
-          className={`px-4 py-2.5 rounded-2xl rounded-bl-md text-sm whitespace-pre-wrap glass ${
-            isAdmin ? "border-admin/40 shadow-[0_0_16px_rgba(255,184,48,0.2)]" : ""
+          className={`px-4 py-2.5 rounded-2xl rounded-bl-md text-sm whitespace-pre-wrap ${
+            isAdmin
+              ? "border border-admin/40 shadow-[0_0_16px_rgba(255,184,48,0.2)]"
+              : "glass"
           }`}
+          style={
+            isAdmin ? { background: "rgba(255,184,48,0.18)" } : undefined
+          }
         >
           {message.content}
         </div>
