@@ -4,12 +4,12 @@ import { Logo } from "@/components/Logo";
 import { LayoutDashboard, MessageSquare, User, Key, Users, Send, LogOut } from "lucide-react";
 
 const nav = [
-  { to: "/_authenticated/admin9t9/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/_authenticated/admin9t9/chats", label: "Chats", icon: MessageSquare },
-  { to: "/_authenticated/admin9t9/profile", label: "My Profile", icon: User },
-  { to: "/_authenticated/admin9t9/api-keys", label: "API Keys", icon: Key },
-  { to: "/_authenticated/admin9t9/users", label: "Users", icon: Users },
-  { to: "/_authenticated/admin9t9/messages", label: "Messages", icon: Send },
+  { to: "/admin9t9/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/admin9t9/chats", label: "Chats", icon: MessageSquare },
+  { to: "/admin9t9/profile", label: "My Profile", icon: User },
+  { to: "/admin9t9/api-keys", label: "API Keys", icon: Key },
+  { to: "/admin9t9/users", label: "Users", icon: Users },
+  { to: "/admin9t9/messages", label: "Messages", icon: Send },
 ];
 
 export function AdminShell() {
@@ -34,7 +34,7 @@ export function AdminShell() {
         </div>
         <nav className="flex-1 px-3 py-4 space-y-1">
           {nav.map((n) => {
-            const active = path === n.to.replace("/_authenticated", "");
+            const active = path === n.to;
             return (
               <Link
                 key={n.to}
@@ -76,7 +76,7 @@ export function AdminShell() {
         {/* mobile bottom tabs */}
         <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 glass border-t border-border grid grid-cols-6 pb-[env(safe-area-inset-bottom)]">
           {nav.map((n) => {
-            const active = path === n.to.replace("/_authenticated", "");
+            const active = path === n.to;
             return (
               <Link
                 key={n.to}

@@ -139,6 +139,10 @@ export const sendAdminReply = createServerFn({ method: "POST" })
       content: data.content,
     });
     if (error) throw new Error(error.message);
+    await supabaseAdmin
+      .from("chat_sessions")
+      .update({ last_active: new Date().toISOString() })
+      .eq("id", data.sessionId);
     return { ok: true };
   });
 
