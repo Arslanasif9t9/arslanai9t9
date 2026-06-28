@@ -258,6 +258,7 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       content: replyText,
       provider_used: providerUsed,
     });
+    await trimSessionMessages(supabaseAdmin, session.id);
 
     return { reply: replyText, providerUsed };
   });
