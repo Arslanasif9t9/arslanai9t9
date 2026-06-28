@@ -168,6 +168,7 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       role: "user",
       content: userMessage.content,
     });
+    await trimSessionMessages(supabaseAdmin, session.id);
     await supabaseAdmin
       .from("chat_sessions")
       .update({ last_active: new Date().toISOString(), total_messages: data.messages.length })
