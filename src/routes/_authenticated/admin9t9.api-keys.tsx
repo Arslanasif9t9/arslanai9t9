@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   listProviders,
   createProvider,
@@ -10,7 +10,7 @@ import {
 } from "@/lib/admin.functions";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Plus, Trash2, Play, Power } from "lucide-react";
+import { Plus, Trash2, Play, Power, ChevronUp, ChevronDown } from "lucide-react";
 
 const TEMPLATES: Record<string, { endpoint: string; model: string }> = {
   gemini: {
@@ -40,17 +40,38 @@ function ApiKeys() {
 
   const refresh = () => qc.invalidateQueries({ queryKey: ["providers"] });
 
+  const items = (data ?? []) as any[];
+
+  async function swap(a: any, b: any) {
+    // swap priority_order values
+    await updateFn({ data: { id: a.id, priority_order: b.priority_order } });
+    await updateFn({ data: { id: b.id, priority_order: a.priority_order } });
+    refresh();
+  }
+
+  async function moveUp(idx: number) {
+    if (idx <= 0) return;
+    await swap(items[idx], items[idx - 1]);
+  }
+  async function moveDown(idx: number) {
+    if (idx >= items.length - 1) return;
+    await swap(items[idx], items[idx + 1]);
+  }
+
   return (
-    <div className="p-4 md:p-8 max-w-5xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">API Keys</h1>
-          <p className="text-xs text-muted-foreground mt-1">
-            Keys are stored securely server-side. They are never sent to user browsers.
+    <div className="p-3 sm:p-4 md:p-8 max-w-5xl mx-auto space-y-4 md:space-y-6 w-full">
+      <div className="flex items-start sm:items-center justify-between gap-3 flex-wrap">
+        <div className="min-w-0">
+          <h1 className="text-xl md:text-2xl font-bold">API Keys</h1>
+          <p className="text-[11px] md:text-xs text-muted-foreground mt-1">
+            Keys are stored server-side. Reorder to set fallback priority.
           </p>
         </div>
-        <button onClick={() => setAdding(true)} className="grad-primary text-white px-4 py-2 rounded-xl text-sm flex items-center gap-1.5">
-          <Plus className="h-4 w-4" /> Add Provider
+        <button
+          onClick={() => setAdding(true)}
+          className="grad-primary text-white px-3 py-2 rounded-xl text-xs md:text-sm flex items-center gap-1.5 shrink-0"
+        >
+          <Plus className="h-4 w-4" /> Add
         </button>
       </div>
 
@@ -66,80 +87,98 @@ function ApiKeys() {
         />
       )}
 
-      <div className="glass rounded-2xl overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="text-xs text-muted-foreground border-b border-border">
-            <tr>
-              <th className="text-left p-3">#</th>
-              <th className="text-left p-3">Name</th>
-              <th className="text-left p-3">Model</th>
-              <th className="text-left p-3">Status</th>
-              <th className="text-right p-3">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(data ?? []).map((p: any) => (
-              <tr key={p.id} className="border-b border-border/40">
-                <td className="p-3">{p.priority_order}</td>
-                <td className="p-3">
-                  <div className="font-medium">{p.display_name}</div>
-                  <div className="text-[10px] text-muted-foreground">
-                    {p.provider_type} · key {p.api_key_preview}
-                  </div>
-                </td>
-                <td className="p-3 text-xs">{p.model_name}</td>
-                <td className="p-3 text-xs">
-                  <span className={p.is_active ? "text-success" : "text-muted-foreground"}>
+      {/* Cards (all screen sizes — mobile-first, scales fine on desktop) */}
+      <div className="space-y-3">
+        {items.length === 0 && (
+          <div className="glass rounded-2xl p-6 text-center text-sm text-muted-foreground">
+            No providers yet. Add one or rely on the Lovable AI fallback.
+          </div>
+        )}
+        {items.map((p, idx) => (
+          <div key={p.id} className="glass rounded-2xl p-3 md:p-4 space-y-3">
+            <div className="flex items-start gap-2">
+              <div className="flex flex-col gap-1 shrink-0">
+                <button
+                  onClick={() => moveUp(idx)}
+                  disabled={idx === 0}
+                  className="p-1 rounded hover:bg-muted disabled:opacity-30"
+                  aria-label="Move up"
+                >
+                  <ChevronUp className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => moveDown(idx)}
+                  disabled={idx === items.length - 1}
+                  className="p-1 rounded hover:bg-muted disabled:opacity-30"
+                  aria-label="Move down"
+                >
+                  <ChevronDown className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="font-semibold text-sm truncate">{p.display_name}</div>
+                  <span
+                    className={`text-[10px] px-2 py-0.5 rounded-full ${
+                      p.is_active ? "bg-success/20 text-success" : "bg-muted text-muted-foreground"
+                    }`}
+                  >
                     {p.is_active ? "Active" : "Off"}
                   </span>
-                  {p.last_status && (
-                    <div className="text-[10px] text-muted-foreground">{p.last_status}</div>
-                  )}
-                </td>
-                <td className="p-3 text-right space-x-1">
-                  <button
-                    onClick={async () => {
-                      const r = await testFn({ data: { id: p.id } });
-                      r.ok ? toast.success("Provider OK") : toast.error(r.error ?? "Failed");
-                      refresh();
-                    }}
-                    className="p-1.5 text-success hover:bg-success/10 rounded"
-                    title="Test"
-                  >
-                    <Play className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    onClick={async () => {
-                      await updateFn({ data: { id: p.id, is_active: !p.is_active } });
-                      refresh();
-                    }}
-                    className="p-1.5 hover:bg-muted rounded"
-                    title="Toggle"
-                  >
-                    <Power className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    onClick={async () => {
-                      if (!confirm("Delete provider?")) return;
-                      await deleteFn({ data: { id: p.id } });
-                      refresh();
-                    }}
-                    className="p-1.5 text-destructive hover:bg-destructive/10 rounded"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </td>
-              </tr>
-            ))}
-            {(data ?? []).length === 0 && (
-              <tr>
-                <td colSpan={5} className="p-6 text-center text-muted-foreground text-sm">
-                  No providers yet. Add one to power the AI. The Lovable AI fallback is used if none.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+                </div>
+                <div className="text-[11px] text-muted-foreground mt-0.5 break-all">
+                  {p.provider_type} · {p.model_name}
+                </div>
+                <div className="text-[10px] text-muted-foreground mt-0.5 break-all">
+                  Priority #{p.priority_order} · key {p.api_key_preview}
+                </div>
+                {p.last_status && (
+                  <div className="text-[10px] text-muted-foreground mt-0.5 truncate">
+                    {p.last_status}
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+              <button
+                onClick={async () => {
+                  const r = await testFn({ data: { id: p.id } });
+                  r.ok ? toast.success("Provider OK") : toast.error(r.error ?? "Failed");
+                  refresh();
+                }}
+                className="flex items-center justify-center gap-1.5 text-xs py-2 rounded-lg bg-success/10 text-success hover:bg-success/20"
+              >
+                <Play className="h-3.5 w-3.5" /> Test
+              </button>
+              <button
+                onClick={async () => {
+                  await updateFn({ data: { id: p.id, is_active: !p.is_active } });
+                  refresh();
+                }}
+                className="flex items-center justify-center gap-1.5 text-xs py-2 rounded-lg bg-muted hover:bg-muted/80"
+              >
+                <Power className="h-3.5 w-3.5" /> Toggle
+              </button>
+              <button
+                onClick={() => moveUp(idx)}
+                disabled={idx === 0}
+                className="flex items-center justify-center gap-1.5 text-xs py-2 rounded-lg bg-muted hover:bg-muted/80 disabled:opacity-40"
+              >
+                <ChevronUp className="h-3.5 w-3.5" /> Up
+              </button>
+              <button
+                onClick={async () => {
+                  if (!confirm("Delete provider?")) return;
+                  await deleteFn({ data: { id: p.id } });
+                  refresh();
+                }}
+                className="flex items-center justify-center gap-1.5 text-xs py-2 rounded-lg bg-destructive/10 text-destructive hover:bg-destructive/20"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Delete
+              </button>
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -168,7 +207,7 @@ function ProviderForm({ onSave, onCancel }: { onSave: (v: any) => Promise<void>;
   return (
     <div className="glass rounded-2xl p-4 md:p-6 space-y-3">
       <h2 className="font-semibold">New provider</h2>
-      <div className="grid md:grid-cols-2 gap-3">
+      <div className="grid sm:grid-cols-2 gap-3">
         <label className="text-xs">
           Provider type
           <select
@@ -208,7 +247,7 @@ function ProviderForm({ onSave, onCancel }: { onSave: (v: any) => Promise<void>;
 
 function Inp({ label, v, on, pw }: { label: string; v: string; on: (v: string) => void; pw?: boolean }) {
   return (
-    <label className="text-xs">
+    <label className="text-xs block min-w-0">
       {label}
       <input
         type={pw ? "password" : "text"}
