@@ -118,13 +118,37 @@ function ChatPage() {
     }
   }, [guestId]);
 
-  // Load session id + blocked status from server (parallel; no UI block)
+  // Load session id + blocked status + merge any admin messages we missed
   useEffect(() => {
     if (!guestId) return;
     loadFn({ data: { guestId } })
       .then((r) => {
         setSessionId(r.sessionId);
         setBlocked(r.isBlocked);
+        const serverAdmin = (r.messages ?? []).filter(
+          (m: { role: string }) => m.role === "admin",
+        );
+        if (serverAdmin.length === 0) return;
+        setMessages((prev) => {
+          const existing = new Set(
+            prev
+              .filter((m) => m.role === "admin")
+              .map((m) => `${m.content}::${m.created_at ?? ""}`),
+          );
+          const toAdd = serverAdmin
+            .filter(
+              (m: { content: string; created_at: string }) =>
+                !existing.has(`${m.content}::${m.created_at}`),
+            )
+            .map((m: { content: string; created_at: string }) => ({
+              role: "admin" as const,
+              content: m.content,
+              created_at: m.created_at,
+            }));
+          if (toAdd.length === 0) return prev;
+          // Insert in chronological order at end (admin msgs are latest deliveries)
+          return [...prev, ...toAdd];
+        });
       })
       .catch(() => {});
   }, [guestId, loadFn]);
@@ -140,10 +164,14 @@ function ChatPage() {
         (payload) => {
           const m = payload.new as { role: string; content: string; created_at: string };
           if (m.role !== "admin") return;
-          setMessages((prev) => [
-            ...prev,
-            { role: "admin", content: m.content, created_at: m.created_at },
-          ]);
+          setMessages((prev) => {
+            const key = `${m.content}::${m.created_at}`;
+            const dup = prev.some(
+              (x) => x.role === "admin" && `${x.content}::${x.created_at ?? ""}` === key,
+            );
+            if (dup) return prev;
+            return [...prev, { role: "admin", content: m.content, created_at: m.created_at }];
+          });
         },
       )
       .on(
@@ -247,7 +275,7 @@ function ChatPage() {
       {!showSplash && needName && <NamePopup onDone={commitName} />}
 
       <div
-        className="relative flex flex-col bg-background"
+        className="fixed inset-0 flex flex-col bg-background overflow-hidden"
         style={{ height: "100dvh" }}
       >
         {/* decorative orbs */}
