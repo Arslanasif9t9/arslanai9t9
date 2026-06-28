@@ -164,10 +164,14 @@ function ChatPage() {
         (payload) => {
           const m = payload.new as { role: string; content: string; created_at: string };
           if (m.role !== "admin") return;
-          setMessages((prev) => [
-            ...prev,
-            { role: "admin", content: m.content, created_at: m.created_at },
-          ]);
+          setMessages((prev) => {
+            const key = `${m.content}::${m.created_at}`;
+            const dup = prev.some(
+              (x) => x.role === "admin" && `${x.content}::${x.created_at ?? ""}` === key,
+            );
+            if (dup) return prev;
+            return [...prev, { role: "admin", content: m.content, created_at: m.created_at }];
+          });
         },
       )
       .on(
