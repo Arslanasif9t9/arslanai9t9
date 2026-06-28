@@ -247,7 +247,7 @@ function ChatPage() {
       {!showSplash && needName && <NamePopup onDone={commitName} />}
 
       <div
-        className="relative flex flex-col bg-background"
+        className="fixed inset-0 flex flex-col bg-background overflow-hidden"
         style={{ height: "100dvh" }}
       >
         {/* decorative orbs */}
