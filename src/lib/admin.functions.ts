@@ -133,17 +133,21 @@ export const sendAdminReply = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin.from("messages").insert({
-      session_id: data.sessionId,
-      role: "admin",
-      content: data.content,
-    });
+    const { data: inserted, error } = await supabaseAdmin
+      .from("messages")
+      .insert({
+        session_id: data.sessionId,
+        role: "admin",
+        content: data.content,
+      })
+      .select("id")
+      .single();
     if (error) throw new Error(error.message);
     await supabaseAdmin
       .from("chat_sessions")
       .update({ last_active: new Date().toISOString() })
       .eq("id", data.sessionId);
-    return { ok: true };
+    return { ok: true, id: inserted?.id };
   });
 
 export const setBlocked = createServerFn({ method: "POST" })

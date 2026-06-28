@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { Logo } from "@/components/Logo";
 import { Splash } from "@/components/Splash";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { sendChatMessage, loadSessionMessages } from "@/lib/chat.functions";
-import { Send } from "lucide-react";
+import { Send, Mic, MicOff, Phone, PhoneOff } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/")({
@@ -39,12 +39,59 @@ function storageKey(guestId: string) {
 }
 
 function sanitizeName(raw: string) {
-  const cleaned = raw.replace(/[^a-zA-Z0-9_\- ]/g, "").trim().slice(0, 24);
-  return cleaned;
+  return raw.replace(/[^a-zA-Z0-9_\- ]/g, "").trim().slice(0, 24);
 }
 
 function randomDigits() {
   return Math.floor(1000 + Math.random() * 9000);
+}
+
+// ============== Speech-to-text hook (Fix 7) ==============
+function useSpeechInput(onTranscript: (t: string) => void) {
+  const [listening, setListening] = useState(false);
+  const recogRef = useRef<any>(null);
+
+  const toggle = useCallback(() => {
+    const SR =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) {
+      toast.error("Voice input not supported in this browser.");
+      return;
+    }
+    if (listening) {
+      try {
+        recogRef.current?.stop();
+      } catch {
+        /* noop */
+      }
+      setListening(false);
+      return;
+    }
+    const r = new SR();
+    r.continuous = false;
+    r.interimResults = true;
+    r.lang = "en-US";
+    r.onresult = (e: any) => {
+      const transcript = Array.from(e.results as any[])
+        .map((res: any) => res[0].transcript)
+        .join("");
+      onTranscript(transcript);
+    };
+    r.onend = () => setListening(false);
+    r.onerror = () => {
+      setListening(false);
+      toast.error("Voice input error. Try again.");
+    };
+    recogRef.current = r;
+    try {
+      r.start();
+      setListening(true);
+    } catch {
+      setListening(false);
+    }
+  }, [listening, onTranscript]);
+
+  return { listening, toggle };
 }
 
 function ChatPage() {
@@ -59,12 +106,15 @@ function ChatPage() {
   const [online, setOnline] = useState(true);
   const [profilePic, setProfilePic] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const [showCall, setShowCall] = useState(false);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const didInitialScroll = useRef(false);
 
   const sendFn = useServerFn(sendChatMessage);
   const loadFn = useServerFn(loadSessionMessages);
+
+  const { listening, toggle: toggleVoice } = useSpeechInput((t) => setInput(t));
 
   // Bootstrap identity in parallel with splash
   useEffect(() => {
@@ -101,7 +151,6 @@ function ChatPage() {
       if (!raw) return;
       const parsed = JSON.parse(raw) as { messages: Msg[]; lastAt: number };
       if (Date.now() - parsed.lastAt > SIX_HOURS && parsed.messages.length > 0) {
-        // Reset and show divider
         const fresh: Msg[] = [
           { role: "system", content: "— New conversation started —" },
         ];
@@ -114,11 +163,11 @@ function ChatPage() {
         setMessages(parsed.messages.slice(-MAX_LOCAL));
       }
     } catch {
-      // ignore
+      /* ignore */
     }
   }, [guestId]);
 
-  // Load session id + blocked status + merge any admin messages we missed
+  // Load session id + blocked + merge missed admin messages
   useEffect(() => {
     if (!guestId) return;
     loadFn({ data: { guestId } })
@@ -133,52 +182,75 @@ function ChatPage() {
           const existing = new Set(
             prev
               .filter((m) => m.role === "admin")
-              .map((m) => `${m.content}::${m.created_at ?? ""}`),
+              .map((m) => m.id ?? `${m.content}::${m.created_at ?? ""}`),
           );
           const toAdd = serverAdmin
             .filter(
-              (m: { content: string; created_at: string }) =>
+              (m: { id: string; content: string; created_at: string }) =>
+                !existing.has(m.id) &&
                 !existing.has(`${m.content}::${m.created_at}`),
             )
-            .map((m: { content: string; created_at: string }) => ({
+            .map((m: { id: string; content: string; created_at: string }) => ({
+              id: m.id,
               role: "admin" as const,
               content: m.content,
               created_at: m.created_at,
             }));
           if (toAdd.length === 0) return prev;
-          // Insert in chronological order at end (admin msgs are latest deliveries)
           return [...prev, ...toAdd];
         });
       })
       .catch(() => {});
   }, [guestId, loadFn]);
 
-  // Realtime admin replies + blocked updates
+  // Realtime admin replies + blocked updates (Fix 2)
   useEffect(() => {
-    if (!sessionId) return;
+    if (!guestId) return;
+    const resolvedSessionId = sessionId;
     const channel = supabase
-      .channel(`session-${sessionId}`)
+      .channel(`guest-${guestId}-${Date.now()}`)
       .on(
         "postgres_changes",
-        { event: "INSERT", schema: "public", table: "messages", filter: `session_id=eq.${sessionId}` },
+        resolvedSessionId
+          ? {
+              event: "INSERT",
+              schema: "public",
+              table: "messages",
+              filter: `session_id=eq.${resolvedSessionId}`,
+            }
+          : { event: "INSERT", schema: "public", table: "messages" },
         (payload) => {
-          const m = payload.new as { role: string; content: string; created_at: string };
+          const m = payload.new as {
+            role: string;
+            content: string;
+            created_at: string;
+            id: string;
+            session_id: string;
+          };
           if (m.role !== "admin") return;
+          if (resolvedSessionId && m.session_id !== resolvedSessionId) return;
           setMessages((prev) => {
-            const key = `${m.content}::${m.created_at}`;
-            const dup = prev.some(
-              (x) => x.role === "admin" && `${x.content}::${x.created_at ?? ""}` === key,
-            );
-            if (dup) return prev;
-            return [...prev, { role: "admin", content: m.content, created_at: m.created_at }];
+            if (prev.some((x) => x.role === "admin" && x.id === m.id)) return prev;
+            return [
+              ...prev,
+              { id: m.id, role: "admin", content: m.content, created_at: m.created_at },
+            ];
           });
         },
       )
       .on(
         "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "chat_sessions", filter: `id=eq.${sessionId}` },
+        resolvedSessionId
+          ? {
+              event: "UPDATE",
+              schema: "public",
+              table: "chat_sessions",
+              filter: `id=eq.${resolvedSessionId}`,
+            }
+          : { event: "UPDATE", schema: "public", table: "chat_sessions" },
         (payload) => {
-          const s = payload.new as { is_blocked: boolean };
+          const s = payload.new as { id: string; is_blocked: boolean };
+          if (resolvedSessionId && s.id !== resolvedSessionId) return;
           setBlocked(s.is_blocked);
         },
       )
@@ -186,7 +258,7 @@ function ChatPage() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [sessionId]);
+  }, [guestId, sessionId]);
 
   // Online state
   useEffect(() => {
@@ -210,7 +282,7 @@ function ChatPage() {
     );
   }, [messages, guestId]);
 
-  // Auto-scroll: instant on first load, smooth thereafter
+  // Auto-scroll
   useEffect(() => {
     if (showSplash || needName) return;
     if (!didInitialScroll.current) {
@@ -273,16 +345,29 @@ function ChatPage() {
     <>
       {showSplash && <Splash onDone={() => setShowSplash(false)} />}
       {!showSplash && needName && <NamePopup onDone={commitName} />}
+      {showCall && guestId && (
+        <CallOverlay
+          guestId={guestId}
+          messages={messages}
+          onClose={() => setShowCall(false)}
+          onMessage={(role, content) =>
+            setMessages((prev) => [...prev, { role, content }])
+          }
+          sendFn={sendFn}
+        />
+      )}
 
       <div
-        className="fixed inset-0 flex flex-col bg-background overflow-hidden"
-        style={{ height: "100dvh" }}
+        className="fixed inset-0 flex flex-col bg-background"
+        style={{ height: "100dvh", overflow: "hidden" }}
       >
-        {/* decorative orbs */}
-        <div className="pointer-events-none absolute -top-32 -left-32 h-96 w-96 rounded-full bg-primary/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-32 -right-32 h-96 w-96 rounded-full bg-accent/20 blur-3xl" />
+        {/* decorative orbs — contained */}
+        <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div className="absolute -top-32 -left-32 h-96 w-96 rounded-full bg-primary/20 blur-3xl" />
+          <div className="absolute -bottom-32 -right-32 h-96 w-96 rounded-full bg-accent/20 blur-3xl" />
+        </div>
 
-        {/* Header — fixed */}
+        {/* Header */}
         <header className="shrink-0 z-20 glass border-b border-border/50 px-4 py-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <Logo size={32} className="shrink-0" />
@@ -293,9 +378,15 @@ function ChatPage() {
               <div className="text-[10px] text-muted-foreground mt-0.5">AI Assistant</div>
             </div>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className={`h-2 w-2 rounded-full ${online ? "bg-success" : "bg-muted-foreground"}`} />
-            <span className="text-xs text-muted-foreground">{online ? "Online" : "Offline"}</span>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={() => setShowCall(true)}
+              className="h-8 w-8 rounded-full glass flex items-center justify-center text-muted-foreground hover:text-success transition active:scale-95"
+              aria-label="Voice call"
+            >
+              <Phone className="h-4 w-4" />
+            </button>
+            <HiddenAdminTrigger online={online} />
           </div>
         </header>
 
@@ -305,11 +396,8 @@ function ChatPage() {
           </div>
         )}
 
-        {/* Messages — scrollable */}
-        <main
-          ref={scrollerRef}
-          className="flex-1 min-h-0 overflow-y-auto px-4 py-4"
-        >
+        {/* Messages */}
+        <main ref={scrollerRef} className="flex-1 min-h-0 overflow-y-auto px-4 py-4 relative z-10">
           <div className="mx-auto w-full max-w-3xl">
             {messages.length === 0 && (
               <div className="text-center mt-16">
@@ -326,7 +414,7 @@ function ChatPage() {
             )}
             <div className="space-y-3">
               {messages.map((m, i) => (
-                <MessageRow key={i} message={m} profilePic={profilePic} />
+                <MessageRow key={m.id ?? i} message={m} profilePic={profilePic} />
               ))}
               {sending && <TypingIndicator profilePic={profilePic} />}
               <div ref={endRef} />
@@ -334,7 +422,7 @@ function ChatPage() {
           </div>
         </main>
 
-        {/* Input — fixed bottom */}
+        {/* Input */}
         <footer
           className="shrink-0 z-20 bg-background/85 backdrop-blur-xl border-t border-border/50 px-4 py-3"
           style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 0.75rem)" }}
@@ -355,6 +443,18 @@ function ChatPage() {
               className="flex-1 resize-none rounded-3xl glass px-4 py-3 text-sm outline-none focus:ring-2 ring-primary disabled:opacity-50 max-h-32"
             />
             <button
+              onClick={toggleVoice}
+              disabled={blocked}
+              className={`h-11 w-11 shrink-0 rounded-full flex items-center justify-center transition active:scale-95 ${
+                listening
+                  ? "bg-destructive text-white anim-pulse-glow"
+                  : "glass text-muted-foreground hover:text-foreground"
+              }`}
+              aria-label={listening ? "Stop recording" : "Voice input"}
+            >
+              {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            </button>
+            <button
               onClick={handleSend}
               disabled={sending || !input.trim() || blocked}
               className="h-11 w-11 shrink-0 rounded-full grad-primary flex items-center justify-center text-white disabled:opacity-40 active:scale-95 transition glow"
@@ -367,6 +467,37 @@ function ChatPage() {
         <InstallPrompt />
       </div>
     </>
+  );
+}
+
+// ============== Fix 4: Hidden 7-tap admin trigger ==============
+function HiddenAdminTrigger({ online }: { online: boolean }) {
+  const tapCount = useRef(0);
+  const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function handleTap() {
+    tapCount.current += 1;
+    if (tapTimer.current) clearTimeout(tapTimer.current);
+    tapTimer.current = setTimeout(() => {
+      tapCount.current = 0;
+    }, 2000);
+    if (tapCount.current >= 7) {
+      tapCount.current = 0;
+      if (tapTimer.current) clearTimeout(tapTimer.current);
+      window.location.href = "/admin9t9/login/1257";
+    }
+  }
+
+  return (
+    <div
+      className="flex items-center gap-1.5 shrink-0 cursor-default select-none"
+      onClick={handleTap}
+    >
+      <span
+        className={`h-2 w-2 rounded-full ${online ? "bg-success" : "bg-muted-foreground"}`}
+      />
+      <span className="text-xs text-muted-foreground">{online ? "Online" : "Offline"}</span>
+    </div>
   );
 }
 
@@ -468,9 +599,7 @@ function MessageRow({ message, profilePic }: { message: Msg; profilePic: string 
               ? "border border-admin/40 shadow-[0_0_16px_rgba(255,184,48,0.2)]"
               : "glass"
           }`}
-          style={
-            isAdmin ? { background: "rgba(255,184,48,0.18)" } : undefined
-          }
+          style={isAdmin ? { background: "rgba(255,184,48,0.18)" } : undefined}
         >
           {message.content}
         </div>
@@ -491,11 +620,237 @@ function TypingIndicator({ profilePic }: { profilePic: string | null }) {
       </div>
       <div className="glass px-4 py-3 rounded-2xl rounded-bl-md flex items-center gap-2">
         <span className="h-2 w-2 rounded-full bg-primary anim-dot" />
-        <span className="h-2 w-2 rounded-full bg-primary anim-dot" style={{ animationDelay: "0.15s" }} />
-        <span className="h-2 w-2 rounded-full bg-primary anim-dot" style={{ animationDelay: "0.3s" }} />
-        <span className="text-[10px] text-muted-foreground ml-1">
-          Arslan's Assistant is typing...
-        </span>
+        <span
+          className="h-2 w-2 rounded-full bg-primary anim-dot"
+          style={{ animationDelay: "0.15s" }}
+        />
+        <span
+          className="h-2 w-2 rounded-full bg-primary anim-dot"
+          style={{ animationDelay: "0.3s" }}
+        />
+        <span className="text-[10px] text-muted-foreground ml-1">typing…</span>
+      </div>
+    </div>
+  );
+}
+
+// ============== Fix 8: Voice Call overlay ==============
+type CallStatus = "ringing" | "connected" | "listening" | "speaking" | "thinking";
+
+function CallOverlay({
+  guestId,
+  messages,
+  onClose,
+  onMessage,
+  sendFn,
+}: {
+  guestId: string;
+  messages: Msg[];
+  onClose: () => void;
+  onMessage: (role: "user" | "assistant", content: string) => void;
+  sendFn: (args: { data: { guestId: string; messages: { role: any; content: string }[] } }) => Promise<any>;
+}) {
+  const [status, setStatus] = useState<CallStatus>("ringing");
+  const [muted, setMuted] = useState(false);
+  const recogRef = useRef<any>(null);
+  const convoRef = useRef<Msg[]>(messages);
+  const endedRef = useRef(false);
+  const mutedRef = useRef(false);
+
+  convoRef.current = messages;
+  mutedRef.current = muted;
+
+  const speak = useCallback(
+    (text: string) =>
+      new Promise<void>((resolve) => {
+        if (!("speechSynthesis" in window)) return resolve();
+        const u = new SpeechSynthesisUtterance(text);
+        const voices = window.speechSynthesis.getVoices();
+        const preferred =
+          voices.find((v) => /en[-_]US/i.test(v.lang) && /female|natural|google/i.test(v.name)) ||
+          voices.find((v) => /en[-_]US/i.test(v.lang)) ||
+          voices.find((v) => /^en/i.test(v.lang));
+        if (preferred) u.voice = preferred;
+        u.rate = 1.0;
+        u.pitch = 1.0;
+        u.onend = () => resolve();
+        u.onerror = () => resolve();
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(u);
+      }),
+    [],
+  );
+
+  const listenOnce = useCallback(
+    () =>
+      new Promise<string>((resolve) => {
+        const SR =
+          (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+        if (!SR) return resolve("");
+        const r = new SR();
+        r.continuous = false;
+        r.interimResults = false;
+        r.lang = "en-US";
+        let final = "";
+        r.onresult = (e: any) => {
+          final = Array.from(e.results as any[])
+            .map((res: any) => res[0].transcript)
+            .join("");
+        };
+        r.onend = () => resolve(final.trim());
+        r.onerror = () => resolve("");
+        recogRef.current = r;
+        try {
+          r.start();
+        } catch {
+          resolve("");
+        }
+      }),
+    [],
+  );
+
+  // Main call loop
+  useEffect(() => {
+    let cancelled = false;
+    async function run() {
+      // Ring 2s
+      await new Promise((r) => setTimeout(r, 2000));
+      if (cancelled || endedRef.current) return;
+      setStatus("connected");
+      await speak("Hi, this is Arslan's assistant. How can I help?");
+      if (cancelled || endedRef.current) return;
+
+      while (!cancelled && !endedRef.current) {
+        setStatus("listening");
+        if (mutedRef.current) {
+          await new Promise((r) => setTimeout(r, 500));
+          continue;
+        }
+        const userText = await listenOnce();
+        if (cancelled || endedRef.current) return;
+        if (!userText) {
+          continue;
+        }
+        onMessage("user", userText);
+        setStatus("thinking");
+        try {
+          const payload = [
+            ...convoRef.current
+              .filter((m) => m.role !== "system")
+              .slice(-18)
+              .map((m) => ({
+                role: m.role as "user" | "assistant" | "admin",
+                content: m.content,
+              })),
+            { role: "user" as const, content: userText },
+          ];
+          const r = await sendFn({ data: { guestId, messages: payload } });
+          if (cancelled || endedRef.current) return;
+          if ("error" in r) {
+            await speak("Sorry, I'm temporarily unavailable.");
+            continue;
+          }
+          onMessage("assistant", r.reply);
+          setStatus("speaking");
+          await speak(r.reply);
+        } catch {
+          await speak("Sorry, network error.");
+        }
+      }
+    }
+    run();
+    return () => {
+      cancelled = true;
+      endedRef.current = true;
+      try {
+        recogRef.current?.stop();
+      } catch {
+        /* noop */
+      }
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function endCall() {
+    endedRef.current = true;
+    try {
+      recogRef.current?.stop();
+    } catch {
+      /* noop */
+    }
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    onClose();
+  }
+
+  const statusText =
+    status === "ringing"
+      ? "Ringing…"
+      : status === "connected"
+        ? "Connected"
+        : status === "listening"
+          ? "Listening…"
+          : status === "thinking"
+            ? "Thinking…"
+            : "Assistant speaking…";
+
+  return (
+    <div
+      className="fixed inset-0 z-[100] flex flex-col items-center justify-between p-8 text-white"
+      style={{
+        background:
+          "radial-gradient(circle at 30% 20%, rgba(108,61,232,0.35), transparent 60%), radial-gradient(circle at 70% 80%, rgba(255,184,48,0.25), transparent 60%), #07070b",
+        animation: "fadeIn 0.3s ease",
+      }}
+    >
+      <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden>
+        <div className="absolute top-1/4 left-1/4 h-72 w-72 rounded-full bg-primary/20 blur-3xl animate-pulse" />
+        <div className="absolute bottom-1/4 right-1/4 h-72 w-72 rounded-full bg-accent/20 blur-3xl animate-pulse" />
+      </div>
+
+      <div className="relative z-10 pt-12 text-center">
+        <div className="text-sm uppercase tracking-widest text-white/60">Voice Call</div>
+        <div className="mt-1 text-lg font-semibold">arslan9t9 Assistant</div>
+      </div>
+
+      <div className="relative z-10 flex flex-col items-center gap-6">
+        <div className="relative">
+          <div className="absolute inset-0 rounded-full bg-primary/30 blur-2xl animate-ping" />
+          <div className="relative anim-pulse-glow rounded-3xl">
+            <Logo size={120} className="rounded-3xl" />
+          </div>
+          {status === "speaking" && (
+            <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 flex items-end gap-1">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <span
+                  key={i}
+                  className="w-1.5 bg-primary rounded-full anim-dot"
+                  style={{ height: 12 + (i % 3) * 8, animationDelay: `${i * 0.1}s` }}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="text-base font-medium text-white/90">{statusText}</div>
+      </div>
+
+      <div className="relative z-10 flex items-center gap-6 pb-8">
+        <button
+          onClick={() => setMuted((m) => !m)}
+          className={`h-14 w-14 rounded-full flex items-center justify-center transition active:scale-95 ${
+            muted ? "bg-white/20" : "bg-white/10 hover:bg-white/20"
+          }`}
+          aria-label={muted ? "Unmute" : "Mute"}
+        >
+          {muted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+        </button>
+        <button
+          onClick={endCall}
+          className="h-16 w-16 rounded-full flex items-center justify-center bg-destructive hover:bg-destructive/90 active:scale-95 transition shadow-lg"
+          aria-label="End call"
+        >
+          <PhoneOff className="h-6 w-6" />
+        </button>
       </div>
     </div>
   );

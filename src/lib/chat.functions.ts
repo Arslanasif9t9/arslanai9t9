@@ -11,6 +11,21 @@ const InputSchema = z.object({
     .max(40),
 });
 
+const MAX_PER_SESSION = 100;
+
+async function trimSessionMessages(admin: { from: (t: string) => any }, sessionId: string) {
+  const { data: rows } = await admin
+    .from("messages")
+    .select("id, created_at")
+    .eq("session_id", sessionId)
+    .order("created_at", { ascending: false })
+    .range(MAX_PER_SESSION, MAX_PER_SESSION + 200);
+  const oldIds = (rows ?? []).map((r: { id: string }) => r.id);
+  if (oldIds.length > 0) {
+    await admin.from("messages").delete().in("id", oldIds);
+  }
+}
+
 function buildSystemPrompt(
   p: {
     name: string;
@@ -168,6 +183,7 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       role: "user",
       content: userMessage.content,
     });
+    await trimSessionMessages(supabaseAdmin, session.id);
     await supabaseAdmin
       .from("chat_sessions")
       .update({ last_active: new Date().toISOString(), total_messages: data.messages.length })
@@ -257,6 +273,7 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       content: replyText,
       provider_used: providerUsed,
     });
+    await trimSessionMessages(supabaseAdmin, session.id);
 
     return { reply: replyText, providerUsed };
   });
