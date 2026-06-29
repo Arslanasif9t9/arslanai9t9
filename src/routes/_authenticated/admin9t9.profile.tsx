@@ -51,7 +51,7 @@ function ProfilePage() {
       setForm({
         ...data,
         skills: Array.isArray(data.skills) ? data.skills : [],
-        formatting_config: { ...DEFAULT_FMT, ...(data.formatting_config ?? {}) },
+        formatting_config: { ...DEFAULT_FMT, ...((data.formatting_config as Record<string, boolean>) ?? {}) },
       });
     }
   }, [data, form]);
