@@ -17,7 +17,6 @@ import { Route as AuthenticatedAdmin9t9UsersRouteImport } from './routes/_authen
 import { Route as AuthenticatedAdmin9t9ProfileRouteImport } from './routes/_authenticated/admin9t9.profile'
 import { Route as AuthenticatedAdmin9t9MessagesRouteImport } from './routes/_authenticated/admin9t9.messages'
 import { Route as AuthenticatedAdmin9t9DashboardRouteImport } from './routes/_authenticated/admin9t9.dashboard'
-import { Route as AuthenticatedAdmin9t9ChatsRouteImport } from './routes/_authenticated/admin9t9.chats'
 import { Route as AuthenticatedAdmin9t9ApiKeysRouteImport } from './routes/_authenticated/admin9t9.api-keys'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
@@ -63,12 +62,6 @@ const AuthenticatedAdmin9t9DashboardRoute =
     path: '/dashboard',
     getParentRoute: () => AuthenticatedAdmin9t9Route,
   } as any)
-const AuthenticatedAdmin9t9ChatsRoute =
-  AuthenticatedAdmin9t9ChatsRouteImport.update({
-    id: '/chats',
-    path: '/chats',
-    getParentRoute: () => AuthenticatedAdmin9t9Route,
-  } as any)
 const AuthenticatedAdmin9t9ApiKeysRoute =
   AuthenticatedAdmin9t9ApiKeysRouteImport.update({
     id: '/api-keys',
@@ -80,7 +73,6 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin9t9': typeof AuthenticatedAdmin9t9RouteWithChildren
   '/admin9t9/api-keys': typeof AuthenticatedAdmin9t9ApiKeysRoute
-  '/admin9t9/chats': typeof AuthenticatedAdmin9t9ChatsRoute
   '/admin9t9/dashboard': typeof AuthenticatedAdmin9t9DashboardRoute
   '/admin9t9/messages': typeof AuthenticatedAdmin9t9MessagesRoute
   '/admin9t9/profile': typeof AuthenticatedAdmin9t9ProfileRoute
@@ -91,7 +83,6 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin9t9': typeof AuthenticatedAdmin9t9RouteWithChildren
   '/admin9t9/api-keys': typeof AuthenticatedAdmin9t9ApiKeysRoute
-  '/admin9t9/chats': typeof AuthenticatedAdmin9t9ChatsRoute
   '/admin9t9/dashboard': typeof AuthenticatedAdmin9t9DashboardRoute
   '/admin9t9/messages': typeof AuthenticatedAdmin9t9MessagesRoute
   '/admin9t9/profile': typeof AuthenticatedAdmin9t9ProfileRoute
@@ -104,7 +95,6 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/_authenticated/admin9t9': typeof AuthenticatedAdmin9t9RouteWithChildren
   '/_authenticated/admin9t9/api-keys': typeof AuthenticatedAdmin9t9ApiKeysRoute
-  '/_authenticated/admin9t9/chats': typeof AuthenticatedAdmin9t9ChatsRoute
   '/_authenticated/admin9t9/dashboard': typeof AuthenticatedAdmin9t9DashboardRoute
   '/_authenticated/admin9t9/messages': typeof AuthenticatedAdmin9t9MessagesRoute
   '/_authenticated/admin9t9/profile': typeof AuthenticatedAdmin9t9ProfileRoute
@@ -117,7 +107,6 @@ export interface FileRouteTypes {
     | '/'
     | '/admin9t9'
     | '/admin9t9/api-keys'
-    | '/admin9t9/chats'
     | '/admin9t9/dashboard'
     | '/admin9t9/messages'
     | '/admin9t9/profile'
@@ -128,7 +117,6 @@ export interface FileRouteTypes {
     | '/'
     | '/admin9t9'
     | '/admin9t9/api-keys'
-    | '/admin9t9/chats'
     | '/admin9t9/dashboard'
     | '/admin9t9/messages'
     | '/admin9t9/profile'
@@ -140,7 +128,6 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/_authenticated/admin9t9'
     | '/_authenticated/admin9t9/api-keys'
-    | '/_authenticated/admin9t9/chats'
     | '/_authenticated/admin9t9/dashboard'
     | '/_authenticated/admin9t9/messages'
     | '/_authenticated/admin9t9/profile'
@@ -212,13 +199,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdmin9t9DashboardRouteImport
       parentRoute: typeof AuthenticatedAdmin9t9Route
     }
-    '/_authenticated/admin9t9/chats': {
-      id: '/_authenticated/admin9t9/chats'
-      path: '/chats'
-      fullPath: '/admin9t9/chats'
-      preLoaderRoute: typeof AuthenticatedAdmin9t9ChatsRouteImport
-      parentRoute: typeof AuthenticatedAdmin9t9Route
-    }
     '/_authenticated/admin9t9/api-keys': {
       id: '/_authenticated/admin9t9/api-keys'
       path: '/api-keys'
@@ -231,7 +211,6 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedAdmin9t9RouteChildren {
   AuthenticatedAdmin9t9ApiKeysRoute: typeof AuthenticatedAdmin9t9ApiKeysRoute
-  AuthenticatedAdmin9t9ChatsRoute: typeof AuthenticatedAdmin9t9ChatsRoute
   AuthenticatedAdmin9t9DashboardRoute: typeof AuthenticatedAdmin9t9DashboardRoute
   AuthenticatedAdmin9t9MessagesRoute: typeof AuthenticatedAdmin9t9MessagesRoute
   AuthenticatedAdmin9t9ProfileRoute: typeof AuthenticatedAdmin9t9ProfileRoute
@@ -240,7 +219,6 @@ interface AuthenticatedAdmin9t9RouteChildren {
 
 const AuthenticatedAdmin9t9RouteChildren: AuthenticatedAdmin9t9RouteChildren = {
   AuthenticatedAdmin9t9ApiKeysRoute: AuthenticatedAdmin9t9ApiKeysRoute,
-  AuthenticatedAdmin9t9ChatsRoute: AuthenticatedAdmin9t9ChatsRoute,
   AuthenticatedAdmin9t9DashboardRoute: AuthenticatedAdmin9t9DashboardRoute,
   AuthenticatedAdmin9t9MessagesRoute: AuthenticatedAdmin9t9MessagesRoute,
   AuthenticatedAdmin9t9ProfileRoute: AuthenticatedAdmin9t9ProfileRoute,
