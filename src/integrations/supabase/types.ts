@@ -14,11 +14,31 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_gallery: {
+        Row: {
+          created_at: string
+          id: string
+          url: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          url: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          url?: string
+        }
+        Relationships: []
+      }
       admin_profile: {
         Row: {
           bio: string | null
           brand_name: string
+          elevenlabs_api_key: string | null
           email: string | null
+          formatting_config: Json
           github: string | null
           id: string
           linkedin: string | null
@@ -33,7 +53,9 @@ export type Database = {
         Insert: {
           bio?: string | null
           brand_name?: string
+          elevenlabs_api_key?: string | null
           email?: string | null
+          formatting_config?: Json
           github?: string | null
           id?: string
           linkedin?: string | null
@@ -48,7 +70,9 @@ export type Database = {
         Update: {
           bio?: string | null
           brand_name?: string
+          elevenlabs_api_key?: string | null
           email?: string | null
+          formatting_config?: Json
           github?: string | null
           id?: string
           linkedin?: string | null
@@ -104,8 +128,57 @@ export type Database = {
         }
         Relationships: []
       }
+      app_notifications: {
+        Row: {
+          auto_dismiss: boolean
+          auto_dismiss_seconds: number
+          created_at: string
+          delay_seconds: number
+          frequency: string
+          icon: string
+          id: string
+          is_active: boolean
+          message: string
+          style: string
+          target_guest: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          auto_dismiss?: boolean
+          auto_dismiss_seconds?: number
+          created_at?: string
+          delay_seconds?: number
+          frequency?: string
+          icon?: string
+          id?: string
+          is_active?: boolean
+          message: string
+          style?: string
+          target_guest?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          auto_dismiss?: boolean
+          auto_dismiss_seconds?: number
+          created_at?: string
+          delay_seconds?: number
+          frequency?: string
+          icon?: string
+          id?: string
+          is_active?: boolean
+          message?: string
+          style?: string
+          target_guest?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       chat_sessions: {
         Row: {
+          ai_enabled: boolean
           first_seen: string
           guest_id: string
           id: string
@@ -114,6 +187,7 @@ export type Database = {
           total_messages: number
         }
         Insert: {
+          ai_enabled?: boolean
           first_seen?: string
           guest_id: string
           id?: string
@@ -122,12 +196,37 @@ export type Database = {
           total_messages?: number
         }
         Update: {
+          ai_enabled?: boolean
           first_seen?: string
           guest_id?: string
           id?: string
           is_blocked?: boolean
           last_active?: string
           total_messages?: number
+        }
+        Relationships: []
+      }
+      message_feedback: {
+        Row: {
+          created_at: string
+          guest_id: string
+          id: string
+          is_positive: boolean
+          message_id: string
+        }
+        Insert: {
+          created_at?: string
+          guest_id: string
+          id?: string
+          is_positive: boolean
+          message_id: string
+        }
+        Update: {
+          created_at?: string
+          guest_id?: string
+          id?: string
+          is_positive?: boolean
+          message_id?: string
         }
         Relationships: []
       }
@@ -165,6 +264,45 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      user_profiles: {
+        Row: {
+          age: string | null
+          avatar_url: string | null
+          bio: string | null
+          created_at: string
+          guest_id: string
+          id: string
+          interests: string[]
+          location: string | null
+          name: string | null
+          updated_at: string
+        }
+        Insert: {
+          age?: string | null
+          avatar_url?: string | null
+          bio?: string | null
+          created_at?: string
+          guest_id: string
+          id?: string
+          interests?: string[]
+          location?: string | null
+          name?: string | null
+          updated_at?: string
+        }
+        Update: {
+          age?: string | null
+          avatar_url?: string | null
+          bio?: string | null
+          created_at?: string
+          guest_id?: string
+          id?: string
+          interests?: string[]
+          location?: string | null
+          name?: string | null
+          updated_at?: string
+        }
+        Relationships: []
       }
       user_roles: {
         Row: {
