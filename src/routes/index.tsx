@@ -724,7 +724,7 @@ function NotificationManager({ guestId }: { guestId: string }) {
         .eq("is_active", true)
         .order("created_at", { ascending: false });
       if (cancelled || !data) return;
-      const eligible = (data as Notif[]).filter((n) => {
+      const eligible = (data as unknown as Notif[]).filter((n) => {
         if (n.target_guest && n.target_guest !== guestId) return false;
         return canShow(n, guestId);
       });
