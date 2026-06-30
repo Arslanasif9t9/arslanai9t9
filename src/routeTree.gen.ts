@@ -14,6 +14,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedAdmin9t9RouteImport } from './routes/_authenticated/admin9t9'
 import { Route as Admin9t9Login1257RouteImport } from './routes/admin9t9.login.1257'
 import { Route as AuthenticatedAdmin9t9UsersRouteImport } from './routes/_authenticated/admin9t9.users'
+import { Route as AuthenticatedAdmin9t9SettingsRouteImport } from './routes/_authenticated/admin9t9.settings'
 import { Route as AuthenticatedAdmin9t9ProfileRouteImport } from './routes/_authenticated/admin9t9.profile'
 import { Route as AuthenticatedAdmin9t9NotificationsRouteImport } from './routes/_authenticated/admin9t9.notifications'
 import { Route as AuthenticatedAdmin9t9MessagesRouteImport } from './routes/_authenticated/admin9t9.messages'
@@ -44,6 +45,12 @@ const AuthenticatedAdmin9t9UsersRoute =
   AuthenticatedAdmin9t9UsersRouteImport.update({
     id: '/users',
     path: '/users',
+    getParentRoute: () => AuthenticatedAdmin9t9Route,
+  } as any)
+const AuthenticatedAdmin9t9SettingsRoute =
+  AuthenticatedAdmin9t9SettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
     getParentRoute: () => AuthenticatedAdmin9t9Route,
   } as any)
 const AuthenticatedAdmin9t9ProfileRoute =
@@ -90,6 +97,7 @@ export interface FileRoutesByFullPath {
   '/admin9t9/messages': typeof AuthenticatedAdmin9t9MessagesRoute
   '/admin9t9/notifications': typeof AuthenticatedAdmin9t9NotificationsRoute
   '/admin9t9/profile': typeof AuthenticatedAdmin9t9ProfileRoute
+  '/admin9t9/settings': typeof AuthenticatedAdmin9t9SettingsRoute
   '/admin9t9/users': typeof AuthenticatedAdmin9t9UsersRoute
   '/admin9t9/login/1257': typeof Admin9t9Login1257Route
   '/api/public/img/$': typeof ApiPublicImgSplatRoute
@@ -102,6 +110,7 @@ export interface FileRoutesByTo {
   '/admin9t9/messages': typeof AuthenticatedAdmin9t9MessagesRoute
   '/admin9t9/notifications': typeof AuthenticatedAdmin9t9NotificationsRoute
   '/admin9t9/profile': typeof AuthenticatedAdmin9t9ProfileRoute
+  '/admin9t9/settings': typeof AuthenticatedAdmin9t9SettingsRoute
   '/admin9t9/users': typeof AuthenticatedAdmin9t9UsersRoute
   '/admin9t9/login/1257': typeof Admin9t9Login1257Route
   '/api/public/img/$': typeof ApiPublicImgSplatRoute
@@ -116,6 +125,7 @@ export interface FileRoutesById {
   '/_authenticated/admin9t9/messages': typeof AuthenticatedAdmin9t9MessagesRoute
   '/_authenticated/admin9t9/notifications': typeof AuthenticatedAdmin9t9NotificationsRoute
   '/_authenticated/admin9t9/profile': typeof AuthenticatedAdmin9t9ProfileRoute
+  '/_authenticated/admin9t9/settings': typeof AuthenticatedAdmin9t9SettingsRoute
   '/_authenticated/admin9t9/users': typeof AuthenticatedAdmin9t9UsersRoute
   '/admin9t9/login/1257': typeof Admin9t9Login1257Route
   '/api/public/img/$': typeof ApiPublicImgSplatRoute
@@ -130,6 +140,7 @@ export interface FileRouteTypes {
     | '/admin9t9/messages'
     | '/admin9t9/notifications'
     | '/admin9t9/profile'
+    | '/admin9t9/settings'
     | '/admin9t9/users'
     | '/admin9t9/login/1257'
     | '/api/public/img/$'
@@ -142,6 +153,7 @@ export interface FileRouteTypes {
     | '/admin9t9/messages'
     | '/admin9t9/notifications'
     | '/admin9t9/profile'
+    | '/admin9t9/settings'
     | '/admin9t9/users'
     | '/admin9t9/login/1257'
     | '/api/public/img/$'
@@ -155,6 +167,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin9t9/messages'
     | '/_authenticated/admin9t9/notifications'
     | '/_authenticated/admin9t9/profile'
+    | '/_authenticated/admin9t9/settings'
     | '/_authenticated/admin9t9/users'
     | '/admin9t9/login/1257'
     | '/api/public/img/$'
@@ -202,6 +215,13 @@ declare module '@tanstack/react-router' {
       path: '/users'
       fullPath: '/admin9t9/users'
       preLoaderRoute: typeof AuthenticatedAdmin9t9UsersRouteImport
+      parentRoute: typeof AuthenticatedAdmin9t9Route
+    }
+    '/_authenticated/admin9t9/settings': {
+      id: '/_authenticated/admin9t9/settings'
+      path: '/settings'
+      fullPath: '/admin9t9/settings'
+      preLoaderRoute: typeof AuthenticatedAdmin9t9SettingsRouteImport
       parentRoute: typeof AuthenticatedAdmin9t9Route
     }
     '/_authenticated/admin9t9/profile': {
@@ -255,6 +275,7 @@ interface AuthenticatedAdmin9t9RouteChildren {
   AuthenticatedAdmin9t9MessagesRoute: typeof AuthenticatedAdmin9t9MessagesRoute
   AuthenticatedAdmin9t9NotificationsRoute: typeof AuthenticatedAdmin9t9NotificationsRoute
   AuthenticatedAdmin9t9ProfileRoute: typeof AuthenticatedAdmin9t9ProfileRoute
+  AuthenticatedAdmin9t9SettingsRoute: typeof AuthenticatedAdmin9t9SettingsRoute
   AuthenticatedAdmin9t9UsersRoute: typeof AuthenticatedAdmin9t9UsersRoute
 }
 
@@ -265,6 +286,7 @@ const AuthenticatedAdmin9t9RouteChildren: AuthenticatedAdmin9t9RouteChildren = {
   AuthenticatedAdmin9t9NotificationsRoute:
     AuthenticatedAdmin9t9NotificationsRoute,
   AuthenticatedAdmin9t9ProfileRoute: AuthenticatedAdmin9t9ProfileRoute,
+  AuthenticatedAdmin9t9SettingsRoute: AuthenticatedAdmin9t9SettingsRoute,
   AuthenticatedAdmin9t9UsersRoute: AuthenticatedAdmin9t9UsersRoute,
 }
 
