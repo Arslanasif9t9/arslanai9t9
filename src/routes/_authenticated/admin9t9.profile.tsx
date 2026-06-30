@@ -167,23 +167,10 @@ function ProfilePage() {
         />
       </div>
 
-      {/* Formatting */}
-      <div className="glass rounded-2xl p-4 md:p-6 space-y-3">
-        <h2 className="font-semibold">Response Formatting</h2>
-        <p className="text-xs text-muted-foreground">
-          Control which Markdown features get rendered in AI replies. Disabled features render as plain text.
-        </p>
-        <div className="grid sm:grid-cols-2 gap-2">
-          {Object.keys(FMT_LABELS).map((k) => (
-            <label key={k} className={`flex items-center gap-2 text-xs p-2 rounded-lg cursor-pointer ${
-              form.formatting_config[k] ? "bg-primary/10" : "bg-muted/30"
-            }`}>
-              <input type="checkbox" checked={!!form.formatting_config[k]} onChange={() => toggleFmt(k)} />
-              <span>{FMT_LABELS[k]}</span>
-            </label>
-          ))}
-        </div>
-      </div>
+      <p className="text-xs text-muted-foreground -mt-2">
+        Markdown / response formatting controls are now in <a href="/admin9t9/settings" className="text-primary underline">Settings</a>.
+      </p>
+
 
       {/* Gallery */}
       <div className="glass rounded-2xl p-4 md:p-6 space-y-3">
