@@ -204,6 +204,7 @@ function ProfilePage() {
                   if (!confirm("Delete photo?")) return;
                   await delGalleryFn({ data: { id: g.id } });
                   qc.invalidateQueries({ queryKey: ["admin-gallery"] });
+                  qc.invalidateQueries({ queryKey: ["admin-gallery-stats"] });
                 }}
                 className="absolute top-1 right-1 h-7 w-7 rounded-full bg-destructive text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition"
               >
