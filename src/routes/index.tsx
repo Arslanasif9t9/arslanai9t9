@@ -288,10 +288,19 @@ function ChatPage() {
     const el = scrollerRef.current;
     if (!el) return;
     const onClick = (e: Event) => {
-      const t = e.target as HTMLElement;
-      if (t.tagName === "BUTTON" && t.hasAttribute("data-copy")) {
-        const code = t.parentElement?.querySelector("code")?.textContent ?? "";
+      const t = (e.target as HTMLElement).closest("button") as HTMLButtonElement | null;
+      if (!t) return;
+      if (t.hasAttribute("data-copy")) {
+        const code = t.closest("pre")?.querySelector("code")?.textContent ?? "";
         navigator.clipboard.writeText(code).then(() => toast.success("Copied"));
+        return;
+      }
+      const runEnc = t.getAttribute("data-run-code");
+      if (runEnc) {
+        try {
+          const decoded = decodeURIComponent(escape(atob(runEnc)));
+          setRunCode(decoded);
+        } catch { toast.error("Failed to load preview"); }
       }
     };
     el.addEventListener("click", onClick);
