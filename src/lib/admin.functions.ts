@@ -312,8 +312,7 @@ export const uploadProfilePicture = createServerFn({ method: "POST" })
     const path = `admin/${Date.now()}.${ext}`;
     const { error } = await supabaseAdmin.storage.from("profile-pictures").upload(path, buf, { contentType, upsert: true });
     if (error) throw new Error(error.message);
-    const { data: pub } = supabaseAdmin.storage.from("profile-pictures").getPublicUrl(path);
-    return { url: pub.publicUrl };
+    return { url: `/api/public/img/${path}` };
   });
 
 // ============= NOTIFICATIONS =============
@@ -401,10 +400,43 @@ export const uploadGalleryPhoto = createServerFn({ method: "POST" })
     const path = `gallery/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
     const { error } = await supabaseAdmin.storage.from("profile-pictures").upload(path, buf, { contentType, upsert: true });
     if (error) throw new Error(error.message);
-    const { data: pub } = supabaseAdmin.storage.from("profile-pictures").getPublicUrl(path);
-    const { error: insErr } = await supabaseAdmin.from("admin_gallery").insert({ url: pub.publicUrl });
+    const url = `/api/public/img/${path}`;
+    const { error: insErr } = await supabaseAdmin.from("admin_gallery").insert({ url, size_bytes: buf.length } as never);
     if (insErr) throw new Error(insErr.message);
-    return { url: pub.publicUrl };
+    return { url };
+  });
+
+export const galleryStats = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin.from("admin_gallery").select("size_bytes");
+    const rows = (data ?? []) as { size_bytes: number | null }[];
+    const total = rows.reduce((s, r) => s + (r.size_bytes ?? 0), 0);
+    return { count: rows.length, totalBytes: total };
+  });
+
+// ============= FEEDBACK =============
+export const listFeedback = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: feedback } = await supabaseAdmin
+      .from("message_feedback")
+      .select("*, messages(content, session_id), chat_sessions(guest_id)")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    const { count: positiveCount } = await supabaseAdmin
+      .from("message_feedback").select("*", { count: "exact", head: true }).eq("is_positive", true);
+    const { count: negativeCount } = await supabaseAdmin
+      .from("message_feedback").select("*", { count: "exact", head: true }).eq("is_positive", false);
+    return {
+      feedback: feedback ?? [],
+      positiveCount: positiveCount ?? 0,
+      negativeCount: negativeCount ?? 0,
+    };
   });
 
 export const deleteGalleryPhoto = createServerFn({ method: "POST" })

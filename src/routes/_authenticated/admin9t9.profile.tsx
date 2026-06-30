@@ -3,11 +3,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   getAdminProfile, saveAdminProfile, uploadProfilePicture,
-  listGallery, uploadGalleryPhoto, deleteGalleryPhoto,
+  listGallery, uploadGalleryPhoto, deleteGalleryPhoto, galleryStats,
 } from "@/lib/admin.functions";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { X, Trash2, Plus } from "lucide-react";
+import { X, Trash2, Plus, HardDrive } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin9t9/profile")({
   component: ProfilePage,
@@ -16,19 +16,7 @@ export const Route = createFileRoute("/_authenticated/admin9t9/profile")({
 const DEFAULT_FMT = {
   enabled: true, bold: true, italic: true, code: true,
   inline_code: true, headings: true, bullets: true,
-  numbered: true, copy_button: true,
-};
-
-const FMT_LABELS: Record<string, string> = {
-  enabled: "Enable Markdown Rendering (master)",
-  bold: "Bold (**text**)",
-  italic: "Italic (*text*)",
-  code: "Code blocks (```code```)",
-  inline_code: "Inline code (`code`)",
-  headings: "Headings (# ## ###)",
-  bullets: "Bullet lists (- item)",
-  numbered: "Numbered lists (1. item)",
-  copy_button: "Copy button on code blocks",
+  numbered: true, copy_button: true, enable_run_button: false,
 };
 
 function ProfilePage() {
@@ -39,9 +27,11 @@ function ProfilePage() {
   const listGalleryFn = useServerFn(listGallery);
   const uploadGalleryFn = useServerFn(uploadGalleryPhoto);
   const delGalleryFn = useServerFn(deleteGalleryPhoto);
+  const statsFn = useServerFn(galleryStats);
 
   const { data } = useQuery({ queryKey: ["admin-profile"], queryFn: () => getFn({}) });
   const { data: gallery } = useQuery({ queryKey: ["admin-gallery"], queryFn: () => listGalleryFn({}) });
+  const { data: stats } = useQuery({ queryKey: ["admin-gallery-stats"], queryFn: () => statsFn({}) });
 
   const [form, setForm] = useState<any>(null);
   const [skillInput, setSkillInput] = useState("");
@@ -98,6 +88,7 @@ function ProfilePage() {
       });
     }
     qc.invalidateQueries({ queryKey: ["admin-gallery"] });
+    qc.invalidateQueries({ queryKey: ["admin-gallery-stats"] });
     toast.success(`${files.length} photo(s) uploaded`);
     e.target.value = "";
   }
@@ -111,12 +102,8 @@ function ProfilePage() {
     setSkillInput("");
   }
 
-  function toggleFmt(key: string) {
-    setForm((f: any) => ({
-      ...f,
-      formatting_config: { ...f.formatting_config, [key]: !f.formatting_config[key] },
-    }));
-  }
+
+
 
   return (
     <div className="p-4 md:p-8 max-w-3xl mx-auto space-y-6">
@@ -183,23 +170,10 @@ function ProfilePage() {
         />
       </div>
 
-      {/* Formatting */}
-      <div className="glass rounded-2xl p-4 md:p-6 space-y-3">
-        <h2 className="font-semibold">Response Formatting</h2>
-        <p className="text-xs text-muted-foreground">
-          Control which Markdown features get rendered in AI replies. Disabled features render as plain text.
-        </p>
-        <div className="grid sm:grid-cols-2 gap-2">
-          {Object.keys(FMT_LABELS).map((k) => (
-            <label key={k} className={`flex items-center gap-2 text-xs p-2 rounded-lg cursor-pointer ${
-              form.formatting_config[k] ? "bg-primary/10" : "bg-muted/30"
-            }`}>
-              <input type="checkbox" checked={!!form.formatting_config[k]} onChange={() => toggleFmt(k)} />
-              <span>{FMT_LABELS[k]}</span>
-            </label>
-          ))}
-        </div>
-      </div>
+      <p className="text-xs text-muted-foreground -mt-2">
+        Markdown / response formatting controls are now in <a href="/admin9t9/settings" className="text-primary underline">Settings</a>.
+      </p>
+
 
       {/* Gallery */}
       <div className="glass rounded-2xl p-4 md:p-6 space-y-3">
@@ -213,6 +187,14 @@ function ProfilePage() {
         <p className="text-xs text-muted-foreground">
           When users ask for "your photo" or similar, the assistant sends a random photo from here.
         </p>
+        <div className="flex items-center gap-2 text-xs bg-primary/10 rounded-lg p-2.5">
+          <HardDrive className="h-4 w-4 text-primary shrink-0" />
+          <span>
+            <span className="font-semibold">{stats?.count ?? 0}</span> photos •{" "}
+            <span className="font-semibold">{((stats?.totalBytes ?? 0) / (1024 * 1024)).toFixed(2)} MB</span> used •
+            <span className="text-muted-foreground"> Free tier limit: 1 GB</span>
+          </span>
+        </div>
         <div className="grid grid-cols-3 gap-2">
           {(gallery ?? []).map((g: any) => (
             <div key={g.id} className="relative group rounded-lg overflow-hidden aspect-square">
@@ -222,6 +204,7 @@ function ProfilePage() {
                   if (!confirm("Delete photo?")) return;
                   await delGalleryFn({ data: { id: g.id } });
                   qc.invalidateQueries({ queryKey: ["admin-gallery"] });
+                  qc.invalidateQueries({ queryKey: ["admin-gallery-stats"] });
                 }}
                 className="absolute top-1 right-1 h-7 w-7 rounded-full bg-destructive text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition"
               >

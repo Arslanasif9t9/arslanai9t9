@@ -7,6 +7,7 @@ import { Splash } from "@/components/Splash";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import {
   sendChatMessage, loadSessionMessages, transcribeAudio, getChatSettings,
+  getCallVoiceKey, speakViaElevenLabs,
 } from "@/lib/chat.functions";
 import { getUserProfile, saveUserProfile, uploadUserAvatar, submitFeedback } from "@/lib/user.functions";
 import {
@@ -37,13 +38,13 @@ type Msg = {
 type FmtConfig = {
   enabled: boolean; bold: boolean; italic: boolean; code: boolean;
   inline_code: boolean; headings: boolean; bullets: boolean;
-  numbered: boolean; copy_button: boolean;
+  numbered: boolean; copy_button: boolean; enable_run_button: boolean;
 };
 
 const DEFAULT_FMT: FmtConfig = {
   enabled: true, bold: true, italic: true, code: true,
   inline_code: true, headings: true, bullets: true,
-  numbered: true, copy_button: true,
+  numbered: true, copy_button: true, enable_run_button: false,
 };
 
 const GUEST_KEY = "a9-guest-id";
@@ -61,18 +62,21 @@ function escapeHtml(s: string) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+function looksLikeHtml(s: string): boolean {
+  const t = s.trim().toLowerCase();
+  return t.includes("<!doctype") || t.includes("<html") || /^<\w/.test(t);
+}
+
 function renderMarkdown(text: string, cfg: FmtConfig): string {
   if (!cfg.enabled) return escapeHtml(text).replace(/\n/g, "<br/>");
-  let t = escapeHtml(text);
-  // code blocks first (placeholder)
+  // capture raw code blocks BEFORE escaping
   const blocks: string[] = [];
-  if (cfg.code) {
-    t = t.replace(/```([\s\S]*?)```/g, (_m, code) => {
-      const idx = blocks.length;
-      blocks.push(code);
-      return `\u0000BLOCK${idx}\u0000`;
-    });
-  }
+  let t = text.replace(/```([\s\S]*?)```/g, (_m, code) => {
+    const idx = blocks.length;
+    blocks.push(code);
+    return `\u0000BLOCK${idx}\u0000`;
+  });
+  t = escapeHtml(t);
   if (cfg.bold) t = t.replace(/\*\*\*(.+?)\*\*\*/g, "<strong><em>$1</em></strong>");
   if (cfg.bold) t = t.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
   if (cfg.italic) t = t.replace(/(^|[^*])\*(?!\s)([^*\n]+?)\*(?!\*)/g, "$1<em>$2</em>");
@@ -87,19 +91,27 @@ function renderMarkdown(text: string, cfg: FmtConfig): string {
   t = t.replace(/\n/g, "<br/>");
   if (cfg.code) {
     t = t.replace(/\u0000BLOCK(\d+)\u0000/g, (_m, i) => {
-      const code = blocks[parseInt(i)];
+      const raw = blocks[parseInt(i)];
+      const escaped = escapeHtml(raw);
       const copy = cfg.copy_button
-        ? `<button data-copy class="absolute top-1.5 right-1.5 text-[10px] px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20">copy</button>`
+        ? `<button data-copy class="text-[10px] px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20">copy</button>`
         : "";
-      return `<pre class="bg-black/40 p-3 rounded-lg text-xs font-mono overflow-x-auto my-2 relative">${copy}<code>${code}</code></pre>`;
+      const run = cfg.enable_run_button && looksLikeHtml(raw)
+        ? `<button data-run-code="${btoa(unescape(encodeURIComponent(raw)))}" class="text-[10px] px-1.5 py-0.5 rounded bg-primary/30 hover:bg-primary/50">run</button>`
+        : "";
+      const actions = (copy || run)
+        ? `<div class="absolute top-1.5 right-1.5 flex gap-1">${copy}${run}</div>`
+        : "";
+      return `<pre class="bg-black/40 p-3 rounded-lg text-xs font-mono overflow-x-auto my-2 relative">${actions}<code>${escaped}</code></pre>`;
     });
   }
   return t;
 }
 
 function extractImageUrls(text: string): string[] {
-  const m = text.match(/https?:\/\/\S+\.(?:jpg|jpeg|png|webp|gif)(?:\?\S*)?/gi);
-  return m ?? [];
+  const m1 = text.match(/https?:\/\/\S+\.(?:jpg|jpeg|png|webp|gif)(?:\?\S*)?/gi) ?? [];
+  const m2 = text.match(/\/api\/public\/img\/\S+/gi) ?? [];
+  return [...m1, ...m2];
 }
 
 function ChatPage() {
@@ -121,6 +133,7 @@ function ChatPage() {
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
+  const [runCode, setRunCode] = useState<string | null>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const didInitialScroll = useRef(false);
@@ -275,10 +288,19 @@ function ChatPage() {
     const el = scrollerRef.current;
     if (!el) return;
     const onClick = (e: Event) => {
-      const t = e.target as HTMLElement;
-      if (t.tagName === "BUTTON" && t.hasAttribute("data-copy")) {
-        const code = t.parentElement?.querySelector("code")?.textContent ?? "";
+      const t = (e.target as HTMLElement).closest("button") as HTMLButtonElement | null;
+      if (!t) return;
+      if (t.hasAttribute("data-copy")) {
+        const code = t.closest("pre")?.querySelector("code")?.textContent ?? "";
         navigator.clipboard.writeText(code).then(() => toast.success("Copied"));
+        return;
+      }
+      const runEnc = t.getAttribute("data-run-code");
+      if (runEnc) {
+        try {
+          const decoded = decodeURIComponent(escape(atob(runEnc)));
+          setRunCode(decoded);
+        } catch { toast.error("Failed to load preview"); }
       }
     };
     el.addEventListener("click", onClick);
@@ -394,6 +416,7 @@ function ChatPage() {
         <UserProfileSheet guestId={guestId} onClose={() => setShowProfile(false)}
           onUpdated={(p) => { if (p.avatar_url) setUserAvatar(p.avatar_url); if (p.name) setUserName(p.name); }} />
       )}
+      {runCode !== null && <RunPreviewModal code={runCode} onClose={() => setRunCode(null)} />}
 
       <div className="fixed inset-0 flex flex-col bg-background" style={{ height: "100dvh", overflow: "hidden" }}>
         <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -943,6 +966,26 @@ function UFld({ label, value, on }: { label: string; value: string; on: (v: stri
   );
 }
 
+// ============== Run preview modal (HTML code blocks) ==============
+function RunPreviewModal({ code, onClose }: { code: string; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-[110] bg-black/80 backdrop-blur-sm flex flex-col p-4" onClick={onClose}>
+      <div className="mx-auto w-full max-w-4xl flex-1 flex flex-col bg-background rounded-2xl overflow-hidden shadow-2xl"
+        onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between px-4 py-2.5 border-b border-border">
+          <div className="text-sm font-semibold">Live Preview</div>
+          <button onClick={onClose} className="h-8 w-8 rounded-full hover:bg-muted flex items-center justify-center"
+            aria-label="Close">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <iframe srcDoc={code} sandbox="allow-scripts" title="Preview"
+          className="flex-1 w-full bg-white" />
+      </div>
+    </div>
+  );
+}
+
 // ============== Voice Call overlay (ElevenLabs TTS) ==============
 type CallStatus = "ringing" | "connected" | "listening" | "speaking" | "thinking";
 
@@ -962,40 +1005,29 @@ function CallOverlay({
   const convoRef = useRef<Msg[]>(messages);
   const endedRef = useRef(false);
   const mutedRef = useRef(false);
-  const elevenKeyRef = useRef<string | null>(null);
+  const elevenKeyRef = useRef<boolean>(false);
+  const getKeyFn = useServerFn(getCallVoiceKey);
+  const speakFn = useServerFn(speakViaElevenLabs);
 
   convoRef.current = messages;
   mutedRef.current = muted;
 
-  // fetch ElevenLabs key once on mount (public; admin pre-set)
+  // check (server-side) whether ElevenLabs is configured — never expose the key
   useEffect(() => {
-    supabase.from("admin_profile" as any).select("elevenlabs_api_key").limit(1).single().then(({ data }) => {
-      elevenKeyRef.current = (data as any)?.elevenlabs_api_key ?? null;
-    });
-  }, []);
+    getKeyFn({}).then((r) => { elevenKeyRef.current = !!r.hasKey; }).catch(() => {});
+  }, [getKeyFn]);
 
-  const speakWithEleven = useCallback(async (text: string, key: string) => {
-    const voiceId = "21m00Tcm4TlvDq8ikWAM"; // Rachel
-    const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`, {
-      method: "POST",
-      headers: { "xi-api-key": key, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        text,
-        model_id: "eleven_turbo_v2_5",
-        voice_settings: { stability: 0.5, similarity_boost: 0.75 },
-      }),
-    });
-    if (!res.ok) throw new Error("eleven_failed");
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const audio = new Audio(url);
+  const speakWithEleven = useCallback(async (text: string) => {
+    const r = await speakFn({ data: { text } });
+    if ("error" in r) throw new Error(r.error);
+    const audio = new Audio(`data:audio/mp3;base64,${r.audioBase64}`);
     audioRef.current = audio;
     await new Promise<void>((resolve) => {
-      audio.onended = () => { URL.revokeObjectURL(url); resolve(); };
-      audio.onerror = () => { URL.revokeObjectURL(url); resolve(); };
+      audio.onended = () => resolve();
+      audio.onerror = () => resolve();
       audio.play().catch(() => resolve());
     });
-  }, []);
+  }, [speakFn]);
 
   const speakFallback = useCallback((text: string) =>
     new Promise<void>((resolve) => {
@@ -1009,17 +1041,16 @@ function CallOverlay({
     }), []);
 
   const speak = useCallback(async (text: string) => {
-    const key = elevenKeyRef.current;
-    if (key) {
-      try { await speakWithEleven(text, key); return; } catch {}
+    if (elevenKeyRef.current) {
+      try { await speakWithEleven(text); return; } catch {}
     }
     await speakFallback(text);
   }, [speakWithEleven, speakFallback]);
 
   const listenOnce = useCallback(() =>
-    new Promise<string>((resolve) => {
+    new Promise<string>((resolve, reject) => {
       const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-      if (!SR) return resolve("");
+      if (!SR) { reject(new Error("no_speech_recognition")); return; }
       const r = new SR();
       r.continuous = false; r.interimResults = false; r.lang = "en-US";
       let final = "";
@@ -1027,9 +1058,12 @@ function CallOverlay({
         final = Array.from(e.results as any[]).map((res: any) => res[0].transcript).join("");
       };
       r.onend = () => resolve(final.trim());
-      r.onerror = () => resolve("");
+      r.onerror = (e: any) => {
+        if (e.error === "no-speech") resolve("");
+        else reject(new Error(e.error));
+      };
       recogRef.current = r;
-      try { r.start(); } catch { resolve(""); }
+      try { r.start(); } catch (err) { reject(err as Error); }
     }), []);
 
   useEffect(() => {
@@ -1043,7 +1077,18 @@ function CallOverlay({
       while (!cancelled && !endedRef.current) {
         setStatus("listening");
         if (mutedRef.current) { await new Promise((r) => setTimeout(r, 500)); continue; }
-        const userText = await listenOnce();
+        let userText = "";
+        try {
+          userText = await listenOnce();
+        } catch (e) {
+          if ((e as Error).message === "no_speech_recognition") {
+            setStatus("connected");
+            await speak("Voice recognition isn't supported on this browser. Please try Chrome on Android.");
+            endCall();
+            return;
+          }
+          continue;
+        }
         if (cancelled || endedRef.current) return;
         if (!userText) continue;
         onMessage("user", userText);

@@ -1,15 +1,17 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { Logo } from "@/components/Logo";
-import { LayoutDashboard, Bell, User, Key, Users, Send, LogOut } from "lucide-react";
+import { LayoutDashboard, Bell, User, Key, Users, Send, LogOut, Settings, ThumbsUp } from "lucide-react";
 
 const nav = [
   { to: "/admin9t9/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/admin9t9/notifications", label: "Notifications", icon: Bell },
   { to: "/admin9t9/profile", label: "My Profile", icon: User },
+  { to: "/admin9t9/settings", label: "Settings", icon: Settings },
   { to: "/admin9t9/api-keys", label: "API Keys", icon: Key },
   { to: "/admin9t9/users", label: "Users", icon: Users },
   { to: "/admin9t9/messages", label: "Messages", icon: Send },
+  { to: "/admin9t9/feedback", label: "Feedback", icon: ThumbsUp },
 ];
 
 export function AdminShell() {
@@ -66,19 +68,19 @@ export function AdminShell() {
         <div className="flex-1 overflow-y-auto pb-20 md:pb-0">
           <Outlet />
         </div>
-        <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 glass border-t border-border grid grid-cols-6 pb-[env(safe-area-inset-bottom)]">
+        <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 glass border-t border-border flex overflow-x-auto pb-[env(safe-area-inset-bottom)]">
           {nav.map((n) => {
             const active = path === n.to;
             return (
               <Link
                 key={n.to}
                 to={n.to as never}
-                className={`flex flex-col items-center gap-0.5 py-2 text-[10px] ${
+                className={`flex flex-col items-center gap-0.5 py-2 px-3 shrink-0 min-w-[64px] text-[10px] ${
                   active ? "text-primary" : "text-muted-foreground"
                 }`}
               >
                 <n.icon className="h-4 w-4" />
-                <span className="truncate w-full text-center px-1">{n.label.split(" ")[0]}</span>
+                <span className="truncate w-full text-center">{n.label.split(" ")[0]}</span>
               </Link>
             );
           })}
