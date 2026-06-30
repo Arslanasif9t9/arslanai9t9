@@ -302,3 +302,40 @@ export const getChatSettings = createServerFn({ method: "GET" }).handler(async (
     .single();
   return data;
 });
+
+// Voice call: server-side ElevenLabs (key never exposed to browser)
+export const getCallVoiceKey = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin
+    .from("admin_profile")
+    .select("elevenlabs_api_key")
+    .limit(1)
+    .single();
+  return { hasKey: !!(data as { elevenlabs_api_key?: string } | null)?.elevenlabs_api_key };
+});
+
+export const speakViaElevenLabs = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ text: z.string().min(1).max(2000) }).parse(d))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: profile } = await supabaseAdmin
+      .from("admin_profile").select("elevenlabs_api_key").limit(1).single();
+    const key = (profile as { elevenlabs_api_key?: string } | null)?.elevenlabs_api_key;
+    if (!key) return { error: "no_key" as const };
+    const voiceId = "21m00Tcm4TlvDq8ikWAM";
+    const res = await fetch(
+      `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`,
+      {
+        method: "POST",
+        headers: { "xi-api-key": key, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: data.text,
+          model_id: "eleven_turbo_v2_5",
+          voice_settings: { stability: 0.5, similarity_boost: 0.75 },
+        }),
+      },
+    );
+    if (!res.ok) return { error: "tts_failed" as const };
+    const buf = Buffer.from(await res.arrayBuffer());
+    return { audioBase64: buf.toString("base64") };
+  });
