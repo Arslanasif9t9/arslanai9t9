@@ -68,7 +68,7 @@ export function AdminShell() {
         <div className="flex-1 overflow-y-auto pb-20 md:pb-0">
           <Outlet />
         </div>
-        <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 glass border-t border-border grid grid-cols-6 pb-[env(safe-area-inset-bottom)]">
+        <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 glass border-t border-border flex overflow-x-auto pb-[env(safe-area-inset-bottom)]">
           {nav.map((n) => {
             const active = path === n.to;
             return (
