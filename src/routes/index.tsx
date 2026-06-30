@@ -109,8 +109,9 @@ function renderMarkdown(text: string, cfg: FmtConfig): string {
 }
 
 function extractImageUrls(text: string): string[] {
-  const m = text.match(/https?:\/\/\S+\.(?:jpg|jpeg|png|webp|gif)(?:\?\S*)?/gi);
-  return m ?? [];
+  const m1 = text.match(/https?:\/\/\S+\.(?:jpg|jpeg|png|webp|gif)(?:\?\S*)?/gi) ?? [];
+  const m2 = text.match(/\/api\/public\/img\/\S+/gi) ?? [];
+  return [...m1, ...m2];
 }
 
 function ChatPage() {
