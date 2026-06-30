@@ -133,6 +133,7 @@ function ChatPage() {
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
+  const [runCode, setRunCode] = useState<string | null>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const didInitialScroll = useRef(false);
