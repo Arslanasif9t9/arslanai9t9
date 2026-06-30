@@ -966,6 +966,26 @@ function UFld({ label, value, on }: { label: string; value: string; on: (v: stri
   );
 }
 
+// ============== Run preview modal (HTML code blocks) ==============
+function RunPreviewModal({ code, onClose }: { code: string; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-[110] bg-black/80 backdrop-blur-sm flex flex-col p-4" onClick={onClose}>
+      <div className="mx-auto w-full max-w-4xl flex-1 flex flex-col bg-background rounded-2xl overflow-hidden shadow-2xl"
+        onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between px-4 py-2.5 border-b border-border">
+          <div className="text-sm font-semibold">Live Preview</div>
+          <button onClick={onClose} className="h-8 w-8 rounded-full hover:bg-muted flex items-center justify-center"
+            aria-label="Close">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <iframe srcDoc={code} sandbox="allow-scripts" title="Preview"
+          className="flex-1 w-full bg-white" />
+      </div>
+    </div>
+  );
+}
+
 // ============== Voice Call overlay (ElevenLabs TTS) ==============
 type CallStatus = "ringing" | "connected" | "listening" | "speaking" | "thinking";
 
