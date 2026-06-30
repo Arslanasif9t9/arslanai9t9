@@ -187,6 +187,14 @@ function ProfilePage() {
         <p className="text-xs text-muted-foreground">
           When users ask for "your photo" or similar, the assistant sends a random photo from here.
         </p>
+        <div className="flex items-center gap-2 text-xs bg-primary/10 rounded-lg p-2.5">
+          <HardDrive className="h-4 w-4 text-primary shrink-0" />
+          <span>
+            <span className="font-semibold">{stats?.count ?? 0}</span> photos •{" "}
+            <span className="font-semibold">{((stats?.totalBytes ?? 0) / (1024 * 1024)).toFixed(2)} MB</span> used •
+            <span className="text-muted-foreground"> Free tier limit: 1 GB</span>
+          </span>
+        </div>
         <div className="grid grid-cols-3 gap-2">
           {(gallery ?? []).map((g: any) => (
             <div key={g.id} className="relative group rounded-lg overflow-hidden aspect-square">
