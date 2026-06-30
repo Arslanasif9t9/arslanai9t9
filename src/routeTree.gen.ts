@@ -18,6 +18,7 @@ import { Route as AuthenticatedAdmin9t9SettingsRouteImport } from './routes/_aut
 import { Route as AuthenticatedAdmin9t9ProfileRouteImport } from './routes/_authenticated/admin9t9.profile'
 import { Route as AuthenticatedAdmin9t9NotificationsRouteImport } from './routes/_authenticated/admin9t9.notifications'
 import { Route as AuthenticatedAdmin9t9MessagesRouteImport } from './routes/_authenticated/admin9t9.messages'
+import { Route as AuthenticatedAdmin9t9FeedbackRouteImport } from './routes/_authenticated/admin9t9.feedback'
 import { Route as AuthenticatedAdmin9t9DashboardRouteImport } from './routes/_authenticated/admin9t9.dashboard'
 import { Route as AuthenticatedAdmin9t9ApiKeysRouteImport } from './routes/_authenticated/admin9t9.api-keys'
 import { Route as ApiPublicImgSplatRouteImport } from './routes/api/public/img.$'
@@ -71,6 +72,12 @@ const AuthenticatedAdmin9t9MessagesRoute =
     path: '/messages',
     getParentRoute: () => AuthenticatedAdmin9t9Route,
   } as any)
+const AuthenticatedAdmin9t9FeedbackRoute =
+  AuthenticatedAdmin9t9FeedbackRouteImport.update({
+    id: '/feedback',
+    path: '/feedback',
+    getParentRoute: () => AuthenticatedAdmin9t9Route,
+  } as any)
 const AuthenticatedAdmin9t9DashboardRoute =
   AuthenticatedAdmin9t9DashboardRouteImport.update({
     id: '/dashboard',
@@ -94,6 +101,7 @@ export interface FileRoutesByFullPath {
   '/admin9t9': typeof AuthenticatedAdmin9t9RouteWithChildren
   '/admin9t9/api-keys': typeof AuthenticatedAdmin9t9ApiKeysRoute
   '/admin9t9/dashboard': typeof AuthenticatedAdmin9t9DashboardRoute
+  '/admin9t9/feedback': typeof AuthenticatedAdmin9t9FeedbackRoute
   '/admin9t9/messages': typeof AuthenticatedAdmin9t9MessagesRoute
   '/admin9t9/notifications': typeof AuthenticatedAdmin9t9NotificationsRoute
   '/admin9t9/profile': typeof AuthenticatedAdmin9t9ProfileRoute
@@ -107,6 +115,7 @@ export interface FileRoutesByTo {
   '/admin9t9': typeof AuthenticatedAdmin9t9RouteWithChildren
   '/admin9t9/api-keys': typeof AuthenticatedAdmin9t9ApiKeysRoute
   '/admin9t9/dashboard': typeof AuthenticatedAdmin9t9DashboardRoute
+  '/admin9t9/feedback': typeof AuthenticatedAdmin9t9FeedbackRoute
   '/admin9t9/messages': typeof AuthenticatedAdmin9t9MessagesRoute
   '/admin9t9/notifications': typeof AuthenticatedAdmin9t9NotificationsRoute
   '/admin9t9/profile': typeof AuthenticatedAdmin9t9ProfileRoute
@@ -122,6 +131,7 @@ export interface FileRoutesById {
   '/_authenticated/admin9t9': typeof AuthenticatedAdmin9t9RouteWithChildren
   '/_authenticated/admin9t9/api-keys': typeof AuthenticatedAdmin9t9ApiKeysRoute
   '/_authenticated/admin9t9/dashboard': typeof AuthenticatedAdmin9t9DashboardRoute
+  '/_authenticated/admin9t9/feedback': typeof AuthenticatedAdmin9t9FeedbackRoute
   '/_authenticated/admin9t9/messages': typeof AuthenticatedAdmin9t9MessagesRoute
   '/_authenticated/admin9t9/notifications': typeof AuthenticatedAdmin9t9NotificationsRoute
   '/_authenticated/admin9t9/profile': typeof AuthenticatedAdmin9t9ProfileRoute
@@ -137,6 +147,7 @@ export interface FileRouteTypes {
     | '/admin9t9'
     | '/admin9t9/api-keys'
     | '/admin9t9/dashboard'
+    | '/admin9t9/feedback'
     | '/admin9t9/messages'
     | '/admin9t9/notifications'
     | '/admin9t9/profile'
@@ -150,6 +161,7 @@ export interface FileRouteTypes {
     | '/admin9t9'
     | '/admin9t9/api-keys'
     | '/admin9t9/dashboard'
+    | '/admin9t9/feedback'
     | '/admin9t9/messages'
     | '/admin9t9/notifications'
     | '/admin9t9/profile'
@@ -164,6 +176,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin9t9'
     | '/_authenticated/admin9t9/api-keys'
     | '/_authenticated/admin9t9/dashboard'
+    | '/_authenticated/admin9t9/feedback'
     | '/_authenticated/admin9t9/messages'
     | '/_authenticated/admin9t9/notifications'
     | '/_authenticated/admin9t9/profile'
@@ -245,6 +258,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdmin9t9MessagesRouteImport
       parentRoute: typeof AuthenticatedAdmin9t9Route
     }
+    '/_authenticated/admin9t9/feedback': {
+      id: '/_authenticated/admin9t9/feedback'
+      path: '/feedback'
+      fullPath: '/admin9t9/feedback'
+      preLoaderRoute: typeof AuthenticatedAdmin9t9FeedbackRouteImport
+      parentRoute: typeof AuthenticatedAdmin9t9Route
+    }
     '/_authenticated/admin9t9/dashboard': {
       id: '/_authenticated/admin9t9/dashboard'
       path: '/dashboard'
@@ -272,6 +292,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedAdmin9t9RouteChildren {
   AuthenticatedAdmin9t9ApiKeysRoute: typeof AuthenticatedAdmin9t9ApiKeysRoute
   AuthenticatedAdmin9t9DashboardRoute: typeof AuthenticatedAdmin9t9DashboardRoute
+  AuthenticatedAdmin9t9FeedbackRoute: typeof AuthenticatedAdmin9t9FeedbackRoute
   AuthenticatedAdmin9t9MessagesRoute: typeof AuthenticatedAdmin9t9MessagesRoute
   AuthenticatedAdmin9t9NotificationsRoute: typeof AuthenticatedAdmin9t9NotificationsRoute
   AuthenticatedAdmin9t9ProfileRoute: typeof AuthenticatedAdmin9t9ProfileRoute
@@ -282,6 +303,7 @@ interface AuthenticatedAdmin9t9RouteChildren {
 const AuthenticatedAdmin9t9RouteChildren: AuthenticatedAdmin9t9RouteChildren = {
   AuthenticatedAdmin9t9ApiKeysRoute: AuthenticatedAdmin9t9ApiKeysRoute,
   AuthenticatedAdmin9t9DashboardRoute: AuthenticatedAdmin9t9DashboardRoute,
+  AuthenticatedAdmin9t9FeedbackRoute: AuthenticatedAdmin9t9FeedbackRoute,
   AuthenticatedAdmin9t9MessagesRoute: AuthenticatedAdmin9t9MessagesRoute,
   AuthenticatedAdmin9t9NotificationsRoute:
     AuthenticatedAdmin9t9NotificationsRoute,

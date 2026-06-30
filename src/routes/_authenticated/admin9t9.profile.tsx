@@ -3,11 +3,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   getAdminProfile, saveAdminProfile, uploadProfilePicture,
-  listGallery, uploadGalleryPhoto, deleteGalleryPhoto,
+  listGallery, uploadGalleryPhoto, deleteGalleryPhoto, galleryStats,
 } from "@/lib/admin.functions";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { X, Trash2, Plus } from "lucide-react";
+import { X, Trash2, Plus, HardDrive } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin9t9/profile")({
   component: ProfilePage,
