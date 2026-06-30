@@ -18,16 +18,19 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          size_bytes: number | null
           url: string
         }
         Insert: {
           created_at?: string
           id?: string
+          size_bytes?: number | null
           url: string
         }
         Update: {
           created_at?: string
           id?: string
+          size_bytes?: number | null
           url?: string
         }
         Relationships: []
