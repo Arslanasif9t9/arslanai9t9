@@ -16,19 +16,7 @@ export const Route = createFileRoute("/_authenticated/admin9t9/profile")({
 const DEFAULT_FMT = {
   enabled: true, bold: true, italic: true, code: true,
   inline_code: true, headings: true, bullets: true,
-  numbered: true, copy_button: true,
-};
-
-const FMT_LABELS: Record<string, string> = {
-  enabled: "Enable Markdown Rendering (master)",
-  bold: "Bold (**text**)",
-  italic: "Italic (*text*)",
-  code: "Code blocks (```code```)",
-  inline_code: "Inline code (`code`)",
-  headings: "Headings (# ## ###)",
-  bullets: "Bullet lists (- item)",
-  numbered: "Numbered lists (1. item)",
-  copy_button: "Copy button on code blocks",
+  numbered: true, copy_button: true, enable_run_button: false,
 };
 
 function ProfilePage() {
