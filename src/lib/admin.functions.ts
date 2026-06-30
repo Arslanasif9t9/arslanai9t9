@@ -312,8 +312,7 @@ export const uploadProfilePicture = createServerFn({ method: "POST" })
     const path = `admin/${Date.now()}.${ext}`;
     const { error } = await supabaseAdmin.storage.from("profile-pictures").upload(path, buf, { contentType, upsert: true });
     if (error) throw new Error(error.message);
-    const { data: pub } = supabaseAdmin.storage.from("profile-pictures").getPublicUrl(path);
-    return { url: pub.publicUrl };
+    return { url: `/api/public/img/${path}` };
   });
 
 // ============= NOTIFICATIONS =============

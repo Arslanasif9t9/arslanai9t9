@@ -19,6 +19,7 @@ import { Route as AuthenticatedAdmin9t9NotificationsRouteImport } from './routes
 import { Route as AuthenticatedAdmin9t9MessagesRouteImport } from './routes/_authenticated/admin9t9.messages'
 import { Route as AuthenticatedAdmin9t9DashboardRouteImport } from './routes/_authenticated/admin9t9.dashboard'
 import { Route as AuthenticatedAdmin9t9ApiKeysRouteImport } from './routes/_authenticated/admin9t9.api-keys'
+import { Route as ApiPublicImgSplatRouteImport } from './routes/api/public/img.$'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -75,6 +76,11 @@ const AuthenticatedAdmin9t9ApiKeysRoute =
     path: '/api-keys',
     getParentRoute: () => AuthenticatedAdmin9t9Route,
   } as any)
+const ApiPublicImgSplatRoute = ApiPublicImgSplatRouteImport.update({
+  id: '/api/public/img/$',
+  path: '/api/public/img/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -86,6 +92,7 @@ export interface FileRoutesByFullPath {
   '/admin9t9/profile': typeof AuthenticatedAdmin9t9ProfileRoute
   '/admin9t9/users': typeof AuthenticatedAdmin9t9UsersRoute
   '/admin9t9/login/1257': typeof Admin9t9Login1257Route
+  '/api/public/img/$': typeof ApiPublicImgSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -97,6 +104,7 @@ export interface FileRoutesByTo {
   '/admin9t9/profile': typeof AuthenticatedAdmin9t9ProfileRoute
   '/admin9t9/users': typeof AuthenticatedAdmin9t9UsersRoute
   '/admin9t9/login/1257': typeof Admin9t9Login1257Route
+  '/api/public/img/$': typeof ApiPublicImgSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -110,6 +118,7 @@ export interface FileRoutesById {
   '/_authenticated/admin9t9/profile': typeof AuthenticatedAdmin9t9ProfileRoute
   '/_authenticated/admin9t9/users': typeof AuthenticatedAdmin9t9UsersRoute
   '/admin9t9/login/1257': typeof Admin9t9Login1257Route
+  '/api/public/img/$': typeof ApiPublicImgSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -123,6 +132,7 @@ export interface FileRouteTypes {
     | '/admin9t9/profile'
     | '/admin9t9/users'
     | '/admin9t9/login/1257'
+    | '/api/public/img/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -134,6 +144,7 @@ export interface FileRouteTypes {
     | '/admin9t9/profile'
     | '/admin9t9/users'
     | '/admin9t9/login/1257'
+    | '/api/public/img/$'
   id:
     | '__root__'
     | '/'
@@ -146,12 +157,14 @@ export interface FileRouteTypes {
     | '/_authenticated/admin9t9/profile'
     | '/_authenticated/admin9t9/users'
     | '/admin9t9/login/1257'
+    | '/api/public/img/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   Admin9t9Login1257Route: typeof Admin9t9Login1257Route
+  ApiPublicImgSplatRoute: typeof ApiPublicImgSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -226,6 +239,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdmin9t9ApiKeysRouteImport
       parentRoute: typeof AuthenticatedAdmin9t9Route
     }
+    '/api/public/img/$': {
+      id: '/api/public/img/$'
+      path: '/api/public/img/$'
+      fullPath: '/api/public/img/$'
+      preLoaderRoute: typeof ApiPublicImgSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -268,6 +288,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   Admin9t9Login1257Route: Admin9t9Login1257Route,
+  ApiPublicImgSplatRoute: ApiPublicImgSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
