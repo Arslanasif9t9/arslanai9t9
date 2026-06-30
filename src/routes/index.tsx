@@ -7,6 +7,7 @@ import { Splash } from "@/components/Splash";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import {
   sendChatMessage, loadSessionMessages, transcribeAudio, getChatSettings,
+  getCallVoiceKey, speakViaElevenLabs,
 } from "@/lib/chat.functions";
 import { getUserProfile, saveUserProfile, uploadUserAvatar, submitFeedback } from "@/lib/user.functions";
 import {
