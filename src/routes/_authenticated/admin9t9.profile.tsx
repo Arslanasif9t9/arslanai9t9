@@ -88,6 +88,7 @@ function ProfilePage() {
       });
     }
     qc.invalidateQueries({ queryKey: ["admin-gallery"] });
+    qc.invalidateQueries({ queryKey: ["admin-gallery-stats"] });
     toast.success(`${files.length} photo(s) uploaded`);
     e.target.value = "";
   }
