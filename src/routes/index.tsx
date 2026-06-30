@@ -416,6 +416,7 @@ function ChatPage() {
         <UserProfileSheet guestId={guestId} onClose={() => setShowProfile(false)}
           onUpdated={(p) => { if (p.avatar_url) setUserAvatar(p.avatar_url); if (p.name) setUserName(p.name); }} />
       )}
+      {runCode !== null && <RunPreviewModal code={runCode} onClose={() => setRunCode(null)} />}
 
       <div className="fixed inset-0 flex flex-col bg-background" style={{ height: "100dvh", overflow: "hidden" }}>
         <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
