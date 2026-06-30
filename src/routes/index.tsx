@@ -62,18 +62,21 @@ function escapeHtml(s: string) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+function looksLikeHtml(s: string): boolean {
+  const t = s.trim().toLowerCase();
+  return t.includes("<!doctype") || t.includes("<html") || /^<\w/.test(t);
+}
+
 function renderMarkdown(text: string, cfg: FmtConfig): string {
   if (!cfg.enabled) return escapeHtml(text).replace(/\n/g, "<br/>");
-  let t = escapeHtml(text);
-  // code blocks first (placeholder)
+  // capture raw code blocks BEFORE escaping
   const blocks: string[] = [];
-  if (cfg.code) {
-    t = t.replace(/```([\s\S]*?)```/g, (_m, code) => {
-      const idx = blocks.length;
-      blocks.push(code);
-      return `\u0000BLOCK${idx}\u0000`;
-    });
-  }
+  let t = text.replace(/```([\s\S]*?)```/g, (_m, code) => {
+    const idx = blocks.length;
+    blocks.push(code);
+    return `\u0000BLOCK${idx}\u0000`;
+  });
+  t = escapeHtml(t);
   if (cfg.bold) t = t.replace(/\*\*\*(.+?)\*\*\*/g, "<strong><em>$1</em></strong>");
   if (cfg.bold) t = t.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
   if (cfg.italic) t = t.replace(/(^|[^*])\*(?!\s)([^*\n]+?)\*(?!\*)/g, "$1<em>$2</em>");
@@ -88,11 +91,18 @@ function renderMarkdown(text: string, cfg: FmtConfig): string {
   t = t.replace(/\n/g, "<br/>");
   if (cfg.code) {
     t = t.replace(/\u0000BLOCK(\d+)\u0000/g, (_m, i) => {
-      const code = blocks[parseInt(i)];
+      const raw = blocks[parseInt(i)];
+      const escaped = escapeHtml(raw);
       const copy = cfg.copy_button
-        ? `<button data-copy class="absolute top-1.5 right-1.5 text-[10px] px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20">copy</button>`
+        ? `<button data-copy class="text-[10px] px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20">copy</button>`
         : "";
-      return `<pre class="bg-black/40 p-3 rounded-lg text-xs font-mono overflow-x-auto my-2 relative">${copy}<code>${code}</code></pre>`;
+      const run = cfg.enable_run_button && looksLikeHtml(raw)
+        ? `<button data-run-code="${btoa(unescape(encodeURIComponent(raw)))}" class="text-[10px] px-1.5 py-0.5 rounded bg-primary/30 hover:bg-primary/50">run</button>`
+        : "";
+      const actions = (copy || run)
+        ? `<div class="absolute top-1.5 right-1.5 flex gap-1">${copy}${run}</div>`
+        : "";
+      return `<pre class="bg-black/40 p-3 rounded-lg text-xs font-mono overflow-x-auto my-2 relative">${actions}<code>${escaped}</code></pre>`;
     });
   }
   return t;
