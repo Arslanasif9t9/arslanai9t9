@@ -1,15 +1,17 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { Logo } from "@/components/Logo";
-import { LayoutDashboard, Bell, User, Key, Users, Send, LogOut } from "lucide-react";
+import { LayoutDashboard, Bell, User, Key, Users, Send, LogOut, Settings, ThumbsUp } from "lucide-react";
 
 const nav = [
   { to: "/admin9t9/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/admin9t9/notifications", label: "Notifications", icon: Bell },
   { to: "/admin9t9/profile", label: "My Profile", icon: User },
+  { to: "/admin9t9/settings", label: "Settings", icon: Settings },
   { to: "/admin9t9/api-keys", label: "API Keys", icon: Key },
   { to: "/admin9t9/users", label: "Users", icon: Users },
   { to: "/admin9t9/messages", label: "Messages", icon: Send },
+  { to: "/admin9t9/feedback", label: "Feedback", icon: ThumbsUp },
 ];
 
 export function AdminShell() {
