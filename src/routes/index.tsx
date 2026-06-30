@@ -38,13 +38,13 @@ type Msg = {
 type FmtConfig = {
   enabled: boolean; bold: boolean; italic: boolean; code: boolean;
   inline_code: boolean; headings: boolean; bullets: boolean;
-  numbered: boolean; copy_button: boolean;
+  numbered: boolean; copy_button: boolean; enable_run_button: boolean;
 };
 
 const DEFAULT_FMT: FmtConfig = {
   enabled: true, bold: true, italic: true, code: true,
   inline_code: true, headings: true, bullets: true,
-  numbered: true, copy_button: true,
+  numbered: true, copy_button: true, enable_run_button: false,
 };
 
 const GUEST_KEY = "a9-guest-id";
