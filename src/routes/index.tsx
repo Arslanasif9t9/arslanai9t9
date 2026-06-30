@@ -1005,40 +1005,29 @@ function CallOverlay({
   const convoRef = useRef<Msg[]>(messages);
   const endedRef = useRef(false);
   const mutedRef = useRef(false);
-  const elevenKeyRef = useRef<string | null>(null);
+  const elevenKeyRef = useRef<boolean>(false);
+  const getKeyFn = useServerFn(getCallVoiceKey);
+  const speakFn = useServerFn(speakViaElevenLabs);
 
   convoRef.current = messages;
   mutedRef.current = muted;
 
-  // fetch ElevenLabs key once on mount (public; admin pre-set)
+  // check (server-side) whether ElevenLabs is configured — never expose the key
   useEffect(() => {
-    supabase.from("admin_profile" as any).select("elevenlabs_api_key").limit(1).single().then(({ data }) => {
-      elevenKeyRef.current = (data as any)?.elevenlabs_api_key ?? null;
-    });
-  }, []);
+    getKeyFn({}).then((r) => { elevenKeyRef.current = !!r.hasKey; }).catch(() => {});
+  }, [getKeyFn]);
 
-  const speakWithEleven = useCallback(async (text: string, key: string) => {
-    const voiceId = "21m00Tcm4TlvDq8ikWAM"; // Rachel
-    const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`, {
-      method: "POST",
-      headers: { "xi-api-key": key, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        text,
-        model_id: "eleven_turbo_v2_5",
-        voice_settings: { stability: 0.5, similarity_boost: 0.75 },
-      }),
-    });
-    if (!res.ok) throw new Error("eleven_failed");
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const audio = new Audio(url);
+  const speakWithEleven = useCallback(async (text: string) => {
+    const r = await speakFn({ data: { text } });
+    if ("error" in r) throw new Error(r.error);
+    const audio = new Audio(`data:audio/mp3;base64,${r.audioBase64}`);
     audioRef.current = audio;
     await new Promise<void>((resolve) => {
-      audio.onended = () => { URL.revokeObjectURL(url); resolve(); };
-      audio.onerror = () => { URL.revokeObjectURL(url); resolve(); };
+      audio.onended = () => resolve();
+      audio.onerror = () => resolve();
       audio.play().catch(() => resolve());
     });
-  }, []);
+  }, [speakFn]);
 
   const speakFallback = useCallback((text: string) =>
     new Promise<void>((resolve) => {
@@ -1052,17 +1041,16 @@ function CallOverlay({
     }), []);
 
   const speak = useCallback(async (text: string) => {
-    const key = elevenKeyRef.current;
-    if (key) {
-      try { await speakWithEleven(text, key); return; } catch {}
+    if (elevenKeyRef.current) {
+      try { await speakWithEleven(text); return; } catch {}
     }
     await speakFallback(text);
   }, [speakWithEleven, speakFallback]);
 
   const listenOnce = useCallback(() =>
-    new Promise<string>((resolve) => {
+    new Promise<string>((resolve, reject) => {
       const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-      if (!SR) return resolve("");
+      if (!SR) { reject(new Error("no_speech_recognition")); return; }
       const r = new SR();
       r.continuous = false; r.interimResults = false; r.lang = "en-US";
       let final = "";
@@ -1070,9 +1058,12 @@ function CallOverlay({
         final = Array.from(e.results as any[]).map((res: any) => res[0].transcript).join("");
       };
       r.onend = () => resolve(final.trim());
-      r.onerror = () => resolve("");
+      r.onerror = (e: any) => {
+        if (e.error === "no-speech") resolve("");
+        else reject(new Error(e.error));
+      };
       recogRef.current = r;
-      try { r.start(); } catch { resolve(""); }
+      try { r.start(); } catch (err) { reject(err as Error); }
     }), []);
 
   useEffect(() => {
@@ -1086,7 +1077,18 @@ function CallOverlay({
       while (!cancelled && !endedRef.current) {
         setStatus("listening");
         if (mutedRef.current) { await new Promise((r) => setTimeout(r, 500)); continue; }
-        const userText = await listenOnce();
+        let userText = "";
+        try {
+          userText = await listenOnce();
+        } catch (e) {
+          if ((e as Error).message === "no_speech_recognition") {
+            setStatus("connected");
+            await speak("Voice recognition isn't supported on this browser. Please try Chrome on Android.");
+            endCall();
+            return;
+          }
+          continue;
+        }
         if (cancelled || endedRef.current) return;
         if (!userText) continue;
         onMessage("user", userText);
