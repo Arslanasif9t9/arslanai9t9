@@ -27,9 +27,11 @@ function ProfilePage() {
   const listGalleryFn = useServerFn(listGallery);
   const uploadGalleryFn = useServerFn(uploadGalleryPhoto);
   const delGalleryFn = useServerFn(deleteGalleryPhoto);
+  const statsFn = useServerFn(galleryStats);
 
   const { data } = useQuery({ queryKey: ["admin-profile"], queryFn: () => getFn({}) });
   const { data: gallery } = useQuery({ queryKey: ["admin-gallery"], queryFn: () => listGalleryFn({}) });
+  const { data: stats } = useQuery({ queryKey: ["admin-gallery-stats"], queryFn: () => statsFn({}) });
 
   const [form, setForm] = useState<any>(null);
   const [skillInput, setSkillInput] = useState("");
