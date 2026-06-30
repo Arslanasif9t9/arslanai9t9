@@ -99,12 +99,8 @@ function ProfilePage() {
     setSkillInput("");
   }
 
-  function toggleFmt(key: string) {
-    setForm((f: any) => ({
-      ...f,
-      formatting_config: { ...f.formatting_config, [key]: !f.formatting_config[key] },
-    }));
-  }
+
+
 
   return (
     <div className="p-4 md:p-8 max-w-3xl mx-auto space-y-6">
