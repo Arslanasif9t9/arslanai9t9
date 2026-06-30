@@ -75,12 +75,12 @@ export function AdminShell() {
               <Link
                 key={n.to}
                 to={n.to as never}
-                className={`flex flex-col items-center gap-0.5 py-2 text-[10px] ${
+                className={`flex flex-col items-center gap-0.5 py-2 px-3 shrink-0 min-w-[64px] text-[10px] ${
                   active ? "text-primary" : "text-muted-foreground"
                 }`}
               >
                 <n.icon className="h-4 w-4" />
-                <span className="truncate w-full text-center px-1">{n.label.split(" ")[0]}</span>
+                <span className="truncate w-full text-center">{n.label.split(" ")[0]}</span>
               </Link>
             );
           })}
